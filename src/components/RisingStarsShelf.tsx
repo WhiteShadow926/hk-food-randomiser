@@ -1,4 +1,4 @@
-import { CalendarCheck, Flame, MapPin } from 'lucide-react';
+import { CalendarCheck, Cloud, Flame, MapPin, ThumbsUp } from 'lucide-react';
 import { DISTRICT_LABELS, GENRE_LABELS, UI_COPY } from '../data/i18n';
 import type { Language, Restaurant } from '../types/food';
 import { GenreFoodIcon } from './FoodIcons';
@@ -8,6 +8,7 @@ interface RisingStarsShelfProps {
   risingSpots: Restaurant[];
   selectedSpotId: string | null;
   risingOnlyActive: boolean;
+  cloudConnected: boolean;
   onSelectSpot: (spot: Restaurant) => void;
   onToggleRisingFilter: () => void;
 }
@@ -17,6 +18,7 @@ export function RisingStarsShelf({
   risingSpots,
   selectedSpotId,
   risingOnlyActive,
+  cloudConnected,
   onSelectSpot,
   onToggleRisingFilter,
 }: RisingStarsShelfProps) {
@@ -26,10 +28,20 @@ export function RisingStarsShelf({
     <section className="cct-card-lg bg-[#1E1B18] text-white p-4 sm:p-5 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
-          <h2 className="text-lg sm:text-xl font-black flex items-center gap-2 text-[#FACC15]">
-            <Flame className="w-5 h-5 text-[#EF4444] fill-[#FACC15]" />
-            <span>{t.risingShelfTitle}</span>
-          </h2>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="text-lg sm:text-xl font-black flex items-center gap-2 text-[#FACC15]">
+              <Flame className="w-5 h-5 text-[#EF4444] fill-[#FACC15]" />
+              <span>{t.risingShelfTitle}</span>
+            </h2>
+            <span
+              className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border-2 border-white/25 inline-flex items-center gap-1 ${
+                cloudConnected ? 'bg-[#10B981] text-white' : 'bg-[#44403C] text-[#FDE68A]'
+              }`}
+            >
+              <Cloud className="w-3 h-3" />
+              {cloudConnected ? t.cloudLiveBadge : t.localSeedBadge}
+            </span>
+          </div>
           <p className="text-xs sm:text-sm font-medium text-[#D6D3D1] mt-0.5">
             {t.risingShelfSub}
           </p>
@@ -52,6 +64,8 @@ export function RisingStarsShelf({
       <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar snap-x snap-mandatory">
         {risingSpots.map((spot) => {
           const isSelected = selectedSpotId === spot.id;
+          const loveScore =
+            (spot.pulseCount30d ?? 0) + (spot.baselineGrowthScore ?? (spot.isRisingStar ? 35 : 15));
           return (
             <button
               key={spot.id}
@@ -90,6 +104,10 @@ export function RisingStarsShelf({
                   {lang === 'zh'
                     ? spot.risingBadgeZh ?? t.risingStarBadge
                     : spot.risingBadgeEn ?? t.risingStarBadge}
+                </span>
+                <span className="bg-[#FACC15] text-[#1E1B18] border border-[#1E1B18] rounded-full px-2 py-0.5 inline-flex items-center gap-0.5">
+                  <ThumbsUp className="w-2.5 h-2.5" />
+                  {loveScore}
                 </span>
                 <span className="bg-[#ECFDF5] text-[#1E1B18] border border-[#1E1B18] rounded-full px-2 py-0.5 inline-flex items-center gap-0.5">
                   <MapPin className="w-3 h-3 text-[#10B981]" />

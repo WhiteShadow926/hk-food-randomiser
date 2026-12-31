@@ -1,4 +1,12 @@
-import { CalendarCheck, ExternalLink, Flame, Map as MapIcon, MapPin, Navigation } from 'lucide-react';
+import {
+  CalendarCheck,
+  ExternalLink,
+  Flame,
+  Map as MapIcon,
+  MapPin,
+  Navigation,
+  ThumbsUp,
+} from 'lucide-react';
 import { DISTRICT_LABELS, GENRE_LABELS, UI_COPY } from '../data/i18n';
 import type { Language, Restaurant, UserLocation } from '../types/food';
 import { formatDistance, formatWalkEstimate } from '../utils/geo';
@@ -9,24 +17,29 @@ interface RestaurantCardProps {
   spot: Restaurant;
   lang: Language;
   isSelected: boolean;
+  isPulsed: boolean;
   distanceKm?: number;
   userLocation: UserLocation | null;
   onSelect: (spot: Restaurant) => void;
   onShowOnMap: (spot: Restaurant) => void;
+  onPulseSpot: (spot: Restaurant) => void;
 }
 
 export function RestaurantCard({
   spot,
   lang,
   isSelected,
+  isPulsed,
   distanceKm,
   userLocation,
   onSelect,
   onShowOnMap,
+  onPulseSpot,
 }: RestaurantCardProps) {
   const t = UI_COPY[lang];
   const genreInfo = GENRE_LABELS[spot.genre];
   const walkEst = distanceKm !== undefined ? formatWalkEstimate(distanceKm, lang) : null;
+  const loveScore = (spot.pulseCount30d ?? 0) + (spot.baselineGrowthScore ?? (spot.isRisingStar ? 35 : 15));
 
   return (
     <article
@@ -97,17 +110,37 @@ export function RestaurantCard({
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-2 border-t-2 border-dashed border-[#E7DEC8]">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onShowOnMap(spot);
-            }}
-            className="text-xs font-black text-[#1E1B18] hover:text-[#10B981] inline-flex items-center gap-1 cursor-pointer shrink-0"
-          >
-            <MapIcon className="w-3.5 h-3.5 text-[#10B981]" />
-            <span>{t.showOnMapBtn}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onPulseSpot(spot);
+              }}
+              disabled={isPulsed}
+              className={`inline-flex items-center gap-1 rounded-full border-2 border-[#1E1B18] px-2 py-0.5 text-[11px] font-black transition-colors ${
+                isPulsed
+                  ? 'bg-[#FEF3C7] text-[#B45309] cursor-default'
+                  : 'bg-white hover:bg-[#FEF2F2] text-[#EF4444] cursor-pointer'
+              }`}
+              title={isPulsed ? t.pulsedBtn : t.pulseBtn}
+            >
+              <ThumbsUp className={`w-3 h-3 ${isPulsed ? 'fill-[#F59E0B]' : ''}`} />
+              <span>{loveScore}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onShowOnMap(spot);
+              }}
+              className="text-xs font-black text-[#1E1B18] hover:text-[#10B981] inline-flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <MapIcon className="w-3.5 h-3.5 text-[#10B981]" />
+              <span>{t.showOnMapBtn}</span>
+            </button>
+          </div>
 
           <div className="flex items-center gap-2">
             <a

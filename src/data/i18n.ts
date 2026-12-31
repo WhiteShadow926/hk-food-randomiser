@@ -35,21 +35,21 @@ export const UI_COPY: Record<
     brandSub: string;
     phasePill: string;
     marqueeTitle: string;
+    gachaFreeCoin: string;
+    gachaCoinSlot: string;
+    gachaCrankHint: string;
     poolCount: (n: number) => string;
     modeGenre: string;
     modeGenreSub: string;
     modeSpot: string;
     modeSpotSub: string;
-    reelGenre1: string;
-    reelGenre2: string;
-    reelGenre3: string;
-    reelSpot1: string;
-    reelSpot2: string;
-    reelSpot3: string;
     spinGenreBtn: string;
     spinSpotBtn: string;
     spinningBtn: string;
     rerollBtn: string;
+    stageCranking: string;
+    stageDropping: string;
+    stageCracking: string;
     genreJackpotLabel: string;
     pickOneFromGenreBtn: string;
     filterAllInGenreBtn: (n: number) => string;
@@ -61,7 +61,7 @@ export const UI_COPY: Record<
     showOnMapBtn: string;
     bookingBadge: string;
     risingStarBadge: string;
-    slotIdlePrompt: string;
+    gachaIdlePrompt: string;
     zeroPoolTitle: string;
     zeroPoolSub: string;
     resetFiltersBtn: string;
@@ -88,6 +88,11 @@ export const UI_COPY: Record<
     hideMapBtn: string;
     showMapBtn: string;
     youAreHereLabel: string;
+    // Phase 4: Cloud & Pulse
+    pulseBtn: string;
+    pulsedBtn: string;
+    cloudLiveBadge: string;
+    localSeedBadge: string;
     // Shelves & Filters
     risingShelfTitle: string;
     risingShelfSub: string;
@@ -110,28 +115,28 @@ export const UI_COPY: Record<
 > = {
   zh: {
     brandMain: '小屁孩飯堂',
-    brandSub: '香港美食隨機抽選器 • HK Food Randomiser',
-    phasePill: 'Phase 3 地圖導航版',
-    marqueeTitle: '小屁孩三輪美食拉霸機 • RASCAL FOOD SLOT',
-    poolCount: (n) => `抽選池：${n} 間飯堂`,
-    modeGenre: '揀菜式',
-    modeGenreSub: '先抽想食乜菜系',
-    modeSpot: '直接揀餐廳',
-    modeSpotSub: '一鍵出埋招牌菜',
-    reelGenre1: '第一輪',
-    reelGenre2: '第二輪',
-    reelGenre3: '第三輪',
-    reelSpot1: '地區 Hub',
-    reelSpot2: '菜式 Genre',
-    reelSpot3: '消費 & 招牌',
-    spinGenreBtn: '拉霸抽今日菜式！',
-    spinSpotBtn: '拉霸直接揀飯堂！',
-    spinningBtn: '三輪狂轉中⋯⋯',
-    rerollBtn: '唔啱心水？再拉過！',
-    genreJackpotLabel: '三連中！今日心水菜式',
-    pickOneFromGenreBtn: '喺呢類隨機抽一間！',
+    brandSub: '香港美食隨機扭蛋機 • HK Food Gachapon',
+    phasePill: 'Phase 4 雲端扭蛋版',
+    marqueeTitle: '小屁孩豪華美食扭蛋機 • RASCAL DELUXE GACHA',
+    gachaFreeCoin: 'HK$0 免費任扭',
+    gachaCoinSlot: '免入銀仔',
+    gachaCrankHint: '撳旋鈕扭蛋！',
+    poolCount: (n) => `機內 ${n} 粒美食扭蛋`,
+    modeGenre: '扭菜式蛋',
+    modeGenreSub: '先扭今日想食乜菜系',
+    modeSpot: '直接扭餐廳',
+    modeSpotSub: '跌出餐廳 + 招牌菜',
+    spinGenreBtn: '扭一粒今日菜式扭蛋！',
+    spinSpotBtn: '扭一粒開飯餐廳扭蛋！',
+    spinningBtn: '扭緊旋鈕⋯⋯ 扭蛋滾動中！',
+    rerollBtn: '唔啱心水？再扭一粒！',
+    stageCranking: '咔咔咔！旋鈕轉動中，扭蛋瘋狂洗牌⋯⋯',
+    stageDropping: '咚！神秘美食扭蛋跌咗出嚟啦！',
+    stageCracking: '嘭！扭蛋打開中，今日開飯主角係⋯⋯',
+    genreJackpotLabel: '扭蛋開獎！今日心水菜式',
+    pickOneFromGenreBtn: '喺呢類再扭一間餐廳！',
     filterAllInGenreBtn: (n) => `下面睇晒全部 (${n} 間)`,
-    winnerTicketLabel: '小屁孩開飯單',
+    winnerTicketLabel: '小屁孩扭蛋開飯單',
     signatureLabel: '必食招牌菜',
     openRiceBtn: 'OpenRice 睇詳情',
     openRiceBookBtn: 'OpenRice 即時訂座',
@@ -139,9 +144,9 @@ export const UI_COPY: Record<
     showOnMapBtn: '地圖',
     bookingBadge: 'OpenRice 可訂座',
     risingStarBadge: '人氣急升',
-    slotIdlePrompt: '撳紅色拉霸大掣，三輪轉出今日香港開飯好去處！',
-    zeroPoolTitle: '呢個篩選組合暫時搵唔到飯堂喎！',
-    zeroPoolSub: '放鬆少少距離、地區、價錢或者訂座條件，即刻有得抽。',
+    gachaIdlePrompt: '撳左邊金色旋鈕或者紅色大掣，即刻幫你扭一粒香港美食扭蛋！',
+    zeroPoolTitle: '扭蛋機暫時無符合條件嘅扭蛋喎！',
+    zeroPoolSub: '放鬆少少距離、地區、價錢或者訂座條件，即刻補滿扭蛋。',
     resetFiltersBtn: '一鍵重設篩選',
     // Phase 3: GPS & Map
     locationTitle: '即時定位 & 距離排序',
@@ -166,9 +171,14 @@ export const UI_COPY: Record<
     hideMapBtn: '收起地圖',
     showMapBtn: '展開地圖',
     youAreHereLabel: '你喺呢度',
+    // Phase 4: Cloud & Pulse
+    pulseBtn: '食過超正',
+    pulsedBtn: '今日已力推',
+    cloudLiveBadge: '雲端人氣即時同步',
+    localSeedBadge: '本地精選數據',
     // Shelves & Filters
     risingShelfTitle: '小屁孩人氣急升榜',
-    risingShelfSub: '精選近期話題度同好評急升嘅香港必試飯堂，撳卡即刻睇開飯單！',
+    risingShelfSub: '結合精選好評增長同食客「食過超正」即時力推，每週自動更新排名！',
     filterRisingQuickBtn: '只睇人氣急升',
     filtersTitle: '搵食篩選板',
     districtLabel: '地區',
@@ -183,32 +193,32 @@ export const UI_COPY: Record<
     gridTitle: '全港精選飯堂一覽',
     gridEmptyTitle: '無符合條件嘅飯堂',
     gridEmptySub: '試下取消部分距離或篩選條件，睇返更多香港好嘢食！',
-    footerNote: '小屁孩飯堂 • 100% 免費香港美食隨機地圖 • OpenStreetMap + 合規 OpenRice 連結',
+    footerNote: '小屁孩飯堂 • 100% 免費雲端香港美食扭蛋機 • Supabase + OpenStreetMap + 合規 OpenRice 連結',
   },
   en: {
     brandMain: '小屁孩飯堂',
-    brandSub: 'Little Rascal Canteen • HK Food Randomiser',
-    phasePill: 'Phase 3 GPS & Map Live',
-    marqueeTitle: 'RASCAL 3-REEL FOOD SLOT • 小屁孩拉霸機',
-    poolCount: (n) => `Spin Pool: ${n} spots`,
-    modeGenre: 'Pick Genre',
-    modeGenreSub: 'Spin a craving first',
-    modeSpot: 'Pick Spot & Dish',
-    modeSpotSub: 'Instant restaurant match',
-    reelGenre1: 'Reel 1',
-    reelGenre2: 'Reel 2',
-    reelGenre3: 'Reel 3',
-    reelSpot1: 'District',
-    reelSpot2: 'Cuisine',
-    reelSpot3: 'Budget & Dish',
-    spinGenreBtn: 'Spin a Cuisine Genre!',
-    spinSpotBtn: 'Spin a Spot & Dish!',
-    spinningBtn: 'Reels Spinning...',
-    rerollBtn: 'Spin Again!',
-    genreJackpotLabel: "3-of-a-Kind! Today's Craving",
-    pickOneFromGenreBtn: 'Pick 1 Spot From This Genre!',
+    brandSub: 'Little Rascal Canteen • HK Food Gachapon',
+    phasePill: 'Phase 4 Cloud Gacha',
+    marqueeTitle: 'RASCAL DELUXE FOOD GACHAPON • 小屁孩扭蛋機',
+    gachaFreeCoin: 'HK$0 FREE SPIN',
+    gachaCoinSlot: 'NO COIN',
+    gachaCrankHint: 'TAP CRANK!',
+    poolCount: (n) => `${n} Capsules Inside`,
+    modeGenre: 'Genre Capsule',
+    modeGenreSub: 'Roll a craving first',
+    modeSpot: 'Spot Capsule',
+    modeSpotSub: 'Instant spot + dish',
+    spinGenreBtn: 'Turn Crank for Genre Capsule!',
+    spinSpotBtn: 'Turn Crank for Spot Capsule!',
+    spinningBtn: 'Cranking & Tumbling...',
+    rerollBtn: 'Roll Another Capsule!',
+    stageCranking: 'Clack-clack! Turning crank & tumbling capsules...',
+    stageDropping: 'Clunk! A mystery food capsule dropped out!',
+    stageCracking: 'POP! Cracking open your HK meal capsule...',
+    genreJackpotLabel: "Capsule Popped! Today's Craving",
+    pickOneFromGenreBtn: 'Roll 1 Spot From This Genre!',
     filterAllInGenreBtn: (n) => `View All ${n} Below`,
-    winnerTicketLabel: 'Rascal Order Ticket',
+    winnerTicketLabel: 'Gachapon Order Ticket',
     signatureLabel: 'Signature Dish',
     openRiceBtn: 'View on OpenRice',
     openRiceBookBtn: 'Book on OpenRice',
@@ -216,9 +226,9 @@ export const UI_COPY: Record<
     showOnMapBtn: 'Map',
     bookingBadge: 'OpenRice Booking',
     risingStarBadge: 'Rising Star',
-    slotIdlePrompt: 'Hit the big red lever button to spin the 3 cartoon reels for your next HK meal!',
-    zeroPoolTitle: 'No spots match these filters yet!',
-    zeroPoolSub: 'Loosen your distance, district, budget, or booking filters to unlock the reels.',
+    gachaIdlePrompt: 'Tap the golden gachapon crank or the big red button to drop a mystery HK food capsule!',
+    zeroPoolTitle: 'No capsules match these filters!',
+    zeroPoolSub: 'Loosen your distance, district, budget, or booking filters to refill the dome.',
     resetFiltersBtn: 'Reset Filters',
     // Phase 3: GPS & Map
     locationTitle: 'Live GPS & Distance Sorting',
@@ -243,9 +253,14 @@ export const UI_COPY: Record<
     hideMapBtn: 'Hide Map',
     showMapBtn: 'Show Map',
     youAreHereLabel: 'You are here',
+    // Phase 4: Cloud & Pulse
+    pulseBtn: 'Loved It',
+    pulsedBtn: 'Loved Today',
+    cloudLiveBadge: 'Supabase Cloud Live',
+    localSeedBadge: 'Curated Seed Mode',
     // Shelves & Filters
     risingShelfTitle: 'Rascal Rising Stars',
-    risingShelfSub: 'Curated Hong Kong spots seeing strong recent review buzz — tap any card to spotlight.',
+    risingShelfSub: 'Powered by curated momentum snapshots + live diner "Loved It" pulses, refreshed weekly!',
     filterRisingQuickBtn: 'Filter Rising Only',
     filtersTitle: 'Smart HK Filters',
     districtLabel: 'District',
@@ -260,7 +275,7 @@ export const UI_COPY: Record<
     gridTitle: 'Curated Hong Kong Canteen List',
     gridEmptyTitle: 'No restaurants match this combo',
     gridEmptySub: 'Reset or relax one of the distance or cuisine filters above.',
-    footerNote: '小屁孩飯堂 (Little Rascal Canteen) • 100% Free HK Food Map • OpenStreetMap + Compliant OpenRice Links',
+    footerNote: '小屁孩飯堂 (Little Rascal Canteen) • 100% Free Cloud HK Food Gachapon • Supabase + OpenStreetMap + OpenRice',
   },
 };
 

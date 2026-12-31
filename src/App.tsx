@@ -1,14 +1,19 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RotateCcw, UtensilsCrossed } from 'lucide-react';
 import { FilterBar } from './components/FilterBar';
 import { FoodMap } from './components/FoodMap';
 import { RascalMascotIcon } from './components/FoodIcons';
+import { GachaponMachine } from './components/GachaponMachine';
 import { LocationBar } from './components/LocationBar';
 import { RestaurantCard } from './components/RestaurantCard';
 import { RisingStarsShelf } from './components/RisingStarsShelf';
-import { SlotMachine } from './components/SlotMachine';
 import { UI_COPY } from './data/i18n';
 import { MOCK_RESTAURANTS } from './data/mockRestaurants';
+import {
+  fetchCloudRestaurants,
+  loadPulsedIdsToday,
+  submitRestaurantPulse,
+} from './services/supabaseFood';
 import type {
   FilterState,
   GenreId,
@@ -29,11 +34,28 @@ const DEFAULT_FILTERS: FilterState = {
   sortByDistance: true,
 };
 
+function enrichSeedDefaults(spots: Restaurant[]): Restaurant[] {
+  return spots.map((spot, idx) => {
+    const baseline = spot.baselineGrowthScore ?? (spot.isRisingStar ? 42 - (idx % 12) : 14 + (idx % 8));
+    return {
+      ...spot,
+      baselineGrowthScore: baseline,
+      pulseCount30d: spot.pulseCount30d ?? 0,
+      risingScore: spot.risingScore ?? baseline,
+    };
+  });
+}
+
 export function App() {
   const [lang, setLang] = useState<Language>('zh');
   const [mode, setMode] = useState<RandomiserMode>('spot');
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
-  const [selectedSpot, setSelectedSpot] = useState<Restaurant | null>(null);
+  const [restaurants, setRestaurants] = useState<Restaurant[]>(() =>
+    enrichSeedDefaults(MOCK_RESTAURANTS)
+  );
+  const [cloudConnected, setCloudConnected] = useState(false);
+  const [pulsedIds, setPulsedIds] = useState<Set<string>>(() => loadPulsedIdsToday());
+  const [selectedSpotId, setSelectedSpotId] = useState<string | null>(null);
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [gpsNotice, setGpsNotice] = useState<string | null>(null);
@@ -41,23 +63,43 @@ export function App() {
 
   const t = UI_COPY[lang];
 
-  const risingSpots = useMemo(
-    () => MOCK_RESTAURANTS.filter((spot) => spot.isRisingStar),
-    []
+  // Hydrate live cloud restaurants & Rising Stars scores from Supabase Free Tier on mount
+  useEffect(() => {
+    let active = true;
+    fetchCloudRestaurants().then(({ restaurants: cloudSpots, connected }) => {
+      if (!active) return;
+      if (connected && cloudSpots && cloudSpots.length > 0) {
+        setRestaurants(cloudSpots);
+        setCloudConnected(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedSpot = useMemo(
+    () => restaurants.find((r) => r.id === selectedSpotId) ?? null,
+    [restaurants, selectedSpotId]
   );
 
-  // Compute live Haversine distance (km) from userLocation to all 50 spots
+  const risingSpots = useMemo(() => {
+    return [...restaurants]
+      .filter((spot) => spot.isRisingStar)
+      .sort((a, b) => (b.risingScore ?? 0) - (a.risingScore ?? 0));
+  }, [restaurants]);
+
   const distanceBySpotId = useMemo<Record<string, number>>(() => {
     if (!userLocation) return {};
     const map: Record<string, number> = {};
-    for (const spot of MOCK_RESTAURANTS) {
+    for (const spot of restaurants) {
       map[spot.id] = calculateDistanceKm(userLocation.lat, userLocation.lng, spot.lat, spot.lng);
     }
     return map;
-  }, [userLocation]);
+  }, [userLocation, restaurants]);
 
   const filteredRestaurants = useMemo(() => {
-    const filtered = MOCK_RESTAURANTS.filter((spot) => {
+    const filtered = restaurants.filter((spot) => {
       if (filters.district !== 'all' && spot.district !== filters.district) return false;
       if (filters.genre !== 'all' && spot.genre !== filters.genre) return false;
       if (filters.priceTier !== 'all' && spot.priceTier !== filters.priceTier) return false;
@@ -77,7 +119,42 @@ export function App() {
     }
 
     return filtered;
-  }, [filters, userLocation, distanceBySpotId]);
+  }, [restaurants, filters, userLocation, distanceBySpotId]);
+
+  const handlePulseSpot = (spot: Restaurant) => {
+    if (pulsedIds.has(spot.id)) return;
+
+    // Optimistic UI update
+    setPulsedIds((prev) => new Set(prev).add(spot.id));
+    setRestaurants((prev) =>
+      prev.map((item) =>
+        item.id === spot.id
+          ? {
+              ...item,
+              pulseCount30d: (item.pulseCount30d ?? 0) + 1,
+              risingScore: (item.risingScore ?? 0) + 5,
+            }
+          : item
+      )
+    );
+
+    void submitRestaurantPulse(spot.id).then((res) => {
+      if (res.cloudSynced && res.pulseCount30d !== undefined && res.risingScore !== undefined) {
+        setCloudConnected(true);
+        setRestaurants((prev) =>
+          prev.map((item) =>
+            item.id === spot.id
+              ? {
+                  ...item,
+                  pulseCount30d: res.pulseCount30d,
+                  risingScore: res.risingScore,
+                }
+              : item
+          )
+        );
+      }
+    });
+  };
 
   const handleLocateGps = () => {
     if (!('geolocation' in navigator)) {
@@ -145,13 +222,17 @@ export function App() {
     setFilters((prev) => ({ ...prev, genre }));
   };
 
+  const handleSelectSpot = (spot: Restaurant) => {
+    setSelectedSpotId(spot.id);
+  };
+
   const handleSelectSpotAndScrollTop = (spot: Restaurant) => {
-    setSelectedSpot(spot);
+    setSelectedSpotId(spot.id);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleShowOnMap = (spot: Restaurant) => {
-    setSelectedSpot(spot);
+    setSelectedSpotId(spot.id);
     setFocusMapNonce((n) => n + 1);
     const el = document.getElementById('food-map');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -162,7 +243,7 @@ export function App() {
       {/* Classic Cha Chaan Teng Mosaic Tile Strip */}
       <div className="cct-tile-strip h-5 w-full" aria-hidden="true" />
 
-      {/* Top Navigation Header (z-50 stays cleanly above isolated Leaflet map) */}
+      {/* Top Navigation Header */}
       <header className="sticky top-0 z-50 bg-[#FFF8E7]/95 backdrop-blur-sm border-b-[3px] border-[#1E1B18]">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -206,18 +287,20 @@ export function App() {
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8 space-y-7">
-        {/* Hero 3-Reel Food Slot Switcher */}
-        <SlotMachine
+        {/* Hero Deluxe Cha Chaan Teng 扭蛋機 */}
+        <GachaponMachine
           lang={lang}
           mode={mode}
           onModeChange={setMode}
-          allRestaurants={MOCK_RESTAURANTS}
+          allRestaurants={restaurants}
           filteredRestaurants={filteredRestaurants}
           filters={filters}
           userLocation={userLocation}
           distanceBySpotId={distanceBySpotId}
           selectedSpot={selectedSpot}
-          onSelectSpot={setSelectedSpot}
+          pulsedIds={pulsedIds}
+          onSelectSpot={handleSelectSpot}
+          onPulseSpot={handlePulseSpot}
           onApplyGenreFilter={handleApplyGenreFilter}
           onResetFilters={handleResetFilters}
         />
@@ -245,28 +328,29 @@ export function App() {
           userLocation={userLocation}
           distanceBySpotId={distanceBySpotId}
           focusMapNonce={focusMapNonce}
-          onSelectSpot={setSelectedSpot}
+          onSelectSpot={handleSelectSpot}
         />
 
-        {/* Rising Stars Feature Shelf */}
+        {/* Rising Stars Feature Shelf (Live Cloud Synced) */}
         <RisingStarsShelf
           lang={lang}
           risingSpots={risingSpots}
           selectedSpotId={selectedSpot?.id ?? null}
           risingOnlyActive={filters.risingOnly}
+          cloudConnected={cloudConnected}
           onSelectSpot={handleSelectSpotAndScrollTop}
           onToggleRisingFilter={() =>
             setFilters((prev) => ({ ...prev, risingOnly: !prev.risingOnly }))
           }
         />
 
-        {/* Smart HK Filters (now with Distance Radius) */}
+        {/* Smart HK Filters */}
         <FilterBar
           lang={lang}
           filters={filters}
           userLocation={userLocation}
           shownCount={filteredRestaurants.length}
-          totalCount={MOCK_RESTAURANTS.length}
+          totalCount={restaurants.length}
           onChange={setFilters}
           onReset={handleResetFilters}
           onRequestLocation={handleLocateGps}
@@ -280,7 +364,7 @@ export function App() {
               <span>{t.gridTitle}</span>
             </h2>
             <span className="text-xs sm:text-sm font-bold text-[#57534E]">
-              {t.showingCount(filteredRestaurants.length, MOCK_RESTAURANTS.length)}
+              {t.showingCount(filteredRestaurants.length, restaurants.length)}
             </span>
           </div>
 
@@ -305,10 +389,12 @@ export function App() {
                   spot={spot}
                   lang={lang}
                   isSelected={selectedSpot?.id === spot.id}
+                  isPulsed={pulsedIds.has(spot.id)}
                   distanceKm={distanceBySpotId[spot.id]}
                   userLocation={userLocation}
                   onSelect={handleSelectSpotAndScrollTop}
                   onShowOnMap={handleShowOnMap}
+                  onPulseSpot={handlePulseSpot}
                 />
               ))}
             </div>

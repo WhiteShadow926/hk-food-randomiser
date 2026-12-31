@@ -21,10 +21,10 @@
 - One-tap header toggle switching all UI labels between natural HK Traditional Chinese / Cantonese food terms (`茶餐廳`, `點心`, `燒味`, `車仔麵`, `打邊爐`, `糖水`) and English.
 - Restaurant cards **always** display both Traditional Chinese and English restaurant & signature dish names for easy street-sign recognition.
 
-### Randomiser Mechanic (`3A` — 3-Reel Cartoon Food Slot Switcher + Dual Mode)
-- Rapidly cycling 3-reel cartoon food-icon slot switcher with staggered deceleration and springy landing bounce.
-- **Genre Mode (`揀菜式` / Pick Genre):** Spins a cuisine genre first, then surfaces matching HK spots (with a quick spin to pick a specific spot inside that genre).
-- **Spot/Dish Mode (`直接揀餐廳` / Pick Spot & Dish):** Lands directly on a specific restaurant + signature dish respecting all active filters.
+### Randomiser Mechanic (Upgraded in Phase 4 — Deluxe Cha Chaan Teng Pop-Art 扭蛋機 / Gachapon Capsule Machine)
+- Custom Cha Chaan Teng Pop-Art **扭蛋機 (Gachapon Capsule Machine)** with a panoramic glass dome packed with tumbling two-tone cartoon food capsules, a rotating mechanical cross-handle crank (`扭蛋旋鈕`), hinged exit chute (`出蛋口`), and 4-stage crank → drop → crack-open → reveal animation.
+- **Genre Capsule Mode (`扭菜式蛋` / Genre Capsule):** Dispenses and cracks open a cuisine craving capsule, then surfaces top matching HK spots (with one-tap spot roll inside that genre).
+- **Spot/Dish Capsule Mode (`直接扭餐廳` / Restaurant Capsule):** Cracks open a specific Hong Kong restaurant + signature dish capsule respecting all active filters (district, genre, price, distance radius, booking, Rising Stars).
 
 ### Starter HK Dataset Scope (`4A` — ~50 Curated Spots, 8 Hubs, 10 Genres)
 - **8 High-Density Foodie & Lunch Hubs:**

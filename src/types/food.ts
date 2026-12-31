@@ -64,4 +64,7 @@ export interface Restaurant {
   openRiceUrl: string;
   vibeTagZh: string;
   vibeTagEn: string;
+  baselineGrowthScore?: number;
+  pulseCount30d?: number;
+  risingScore?: number;
 }
