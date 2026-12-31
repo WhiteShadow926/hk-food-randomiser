@@ -1,7 +1,16 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import {
   CalendarCheck,
   ClipboardList,
+  Crosshair,
   ExternalLink,
   Filter,
   Flame,
@@ -40,7 +49,12 @@ import type {
   Restaurant,
   UserLocation,
 } from '../types/food';
-import { formatDistance, formatWalkEstimate, getSpotAreaLabel } from '../utils/geo';
+import {
+  HK_HUB_PRESETS,
+  formatDistance,
+  formatWalkEstimate,
+  getSpotAreaLabel,
+} from '../utils/geo';
 import { getGoogleMapsUrl, getOpenRiceUrl } from '../utils/links';
 import { GenreFoodIcon, MilkTeaIcon, PineappleBunIcon } from './FoodIcons';
 
@@ -63,8 +77,14 @@ interface GachaponMachineProps {
   onAddHistory: (item: GachaHistoryItem) => void;
   onRemoveHistory: (key: string) => void;
   onClearHistory: () => void;
-  onChangeFilters: (next: FilterState) => void;
+  onChangeFilters: Dispatch<SetStateAction<FilterState>>;
   onRequestLocation: () => void;
+  onSelectPresetLocation: (preset: {
+    lat: number;
+    lng: number;
+    labelZh: string;
+    labelEn: string;
+  }) => void;
   onApplyGenreFilter: (genre: GenreId) => void;
   onResetFilters: () => void;
 }
@@ -192,6 +212,7 @@ export function GachaponMachine({
   onClearHistory,
   onChangeFilters,
   onRequestLocation,
+  onSelectPresetLocation,
   onApplyGenreFilter,
   onResetFilters,
 }: GachaponMachineProps) {
@@ -296,11 +317,11 @@ export function GachaponMachine({
   };
 
   const handleScopeSelect = (nextScope: CravingScope) => {
-    onChangeFilters({
-      ...filters,
+    onChangeFilters((prev) => ({
+      ...prev,
       scope: nextScope,
       genre: 'all',
-    });
+    }));
     if (
       (nextScope === 'dessert_only' || nextScope === 'drinks_only' || nextScope === 'bar_only') &&
       mode === 'genre'
@@ -362,32 +383,40 @@ export function GachaponMachine({
   }, [filters.district, filters.maxDistanceKm, lang, t]);
 
   const handleLockDistrict = (district: DistrictId | 'all') => {
-    onChangeFilters({
-      ...filters,
+    onChangeFilters((prev) => ({
+      ...prev,
       district,
       maxDistanceKm: 'all',
-    });
+    }));
   };
 
   const handleLockNearby = (km: 1 | 3) => {
     if (!userLocation) {
       onRequestLocation();
+      onChangeFilters((prev) => ({
+        ...prev,
+        district: 'all',
+        maxDistanceKm: km,
+      }));
+      return;
     }
-    const togglingOff = filters.maxDistanceKm === km;
-    onChangeFilters({
-      ...filters,
+    onChangeFilters((prev) => ({
+      ...prev,
       district: 'all',
-      maxDistanceKm: togglingOff ? 'all' : km,
-    });
+      maxDistanceKm: prev.maxDistanceKm === km ? 'all' : km,
+    }));
   };
 
   const handleUnlockLocation = () => {
-    onChangeFilters({
-      ...filters,
+    onChangeFilters((prev) => ({
+      ...prev,
       district: 'all',
       maxDistanceKm: 'all',
-    });
+    }));
   };
+
+  const needsLocationForDistance =
+    filters.maxDistanceKm !== 'all' && !userLocation && !isScanningNearby;
 
   const handleTurnCrank = () => {
     if (isAnimating || activePoolCount === 0) return;
@@ -909,12 +938,47 @@ export function GachaponMachine({
               </div>
             </div>
 
-            {/* Big Chunky Action CTA / Scanning / Exhausted Refill / Zero-Filter Guardrail */}
+            {/* Big Chunky Action CTA / Scanning / Needs Location / Exhausted Refill / Zero-Filter Guardrail */}
             <div className="w-full max-w-[390px] mx-auto">
               {isScanningNearby && activePoolCount === 0 ? (
                 <div className="rounded-xl bg-[#ECFDF5] border-[3px] border-[#1E1B18] shadow-[4px_4px_0px_#1E1B18] p-3.5 text-center flex items-center justify-center gap-2">
                   <Loader2 className="w-5 h-5 text-[#10B981] animate-spin shrink-0" />
                   <p className="font-black text-sm text-[#065F46]">{t.scanningNearby}</p>
+                </div>
+              ) : needsLocationForDistance ? (
+                <div className="rounded-xl bg-[#ECFDF5] border-[3px] border-[#1E1B18] shadow-[4px_4px_0px_#1E1B18] p-3.5 text-center space-y-2.5">
+                  <p className="font-black text-sm text-[#1E1B18]">📍 {t.needLocationTitle}</p>
+                  <p className="text-xs font-semibold text-[#065F46]">{t.needLocationSub}</p>
+                  <button
+                    type="button"
+                    onClick={onRequestLocation}
+                    className="cct-btn w-full bg-[#10B981] hover:bg-[#059669] text-white font-black text-sm px-4 py-2.5 inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Crosshair className="w-4 h-4 shrink-0" />
+                    <span>{t.enableGpsNowBtn}</span>
+                  </button>
+                  <div className="pt-1 space-y-1.5">
+                    <p className="text-[11px] font-black text-[#57534E]">{t.quickMtrPickLabel}</p>
+                    <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                      {HK_HUB_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() =>
+                            onSelectPresetLocation({
+                              lat: preset.lat,
+                              lng: preset.lng,
+                              labelZh: preset.labelZh,
+                              labelEn: preset.labelEn,
+                            })
+                          }
+                          className="cct-pill bg-white hover:bg-[#FEF3C7] text-[#1E1B18] px-2 py-0.5 rounded-full text-[11px] font-bold"
+                        >
+                          📍 {lang === 'zh' ? preset.labelZh : preset.labelEn}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               ) : isExhaustedByHistory ? (
                 <div className="rounded-xl bg-[#FEF3C7] border-[3px] border-[#1E1B18] shadow-[4px_4px_0px_#1E1B18] p-3.5 text-center space-y-2">
@@ -1315,6 +1379,19 @@ export function GachaponMachine({
                     <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-center gap-2 text-[#065F46]">
                       <Loader2 className="w-7 h-7 animate-spin text-[#10B981]" />
                       <p className="text-xs font-black">{t.scanningNearby}</p>
+                    </div>
+                  ) : needsLocationForDistance ? (
+                    <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-center px-3 gap-2.5 text-[#065F46]">
+                      <Crosshair className="w-8 h-8 text-[#10B981]" />
+                      <p className="text-xs font-black text-[#1E1B18]">{t.needLocationTitle}</p>
+                      <button
+                        type="button"
+                        onClick={onRequestLocation}
+                        className="cct-pill bg-[#10B981] hover:bg-[#059669] text-white px-3 py-1.5 rounded-full text-xs font-black inline-flex items-center gap-1"
+                      >
+                        <Crosshair className="w-3.5 h-3.5" />
+                        <span>{t.enableGpsNowBtn}</span>
+                      </button>
                     </div>
                   ) : mode === 'genre' ? (
                     eligibleGenres.length === 0 ? (

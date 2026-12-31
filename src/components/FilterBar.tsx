@@ -1,3 +1,4 @@
+import type { Dispatch, SetStateAction } from 'react';
 import { CalendarCheck, Flame, Navigation, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import {
   ALL_DISTANCE_LIMITS,
@@ -18,7 +19,7 @@ interface FilterBarProps {
   userLocation: UserLocation | null;
   shownCount: number;
   totalCount: number;
-  onChange: (next: FilterState) => void;
+  onChange: Dispatch<SetStateAction<FilterState>>;
   onReset: () => void;
   onRequestLocation: () => void;
 }
@@ -53,20 +54,29 @@ export function FilterBar({
   const handleDistanceClick = (limit: DistanceLimit) => {
     if (limit !== 'all' && !userLocation) {
       onRequestLocation();
+      onChange((prev) => ({
+        ...prev,
+        district: 'all',
+        maxDistanceKm: limit,
+      }));
+      return;
     }
-    onChange({
-      ...filters,
-      maxDistanceKm: filters.maxDistanceKm === limit ? 'all' : limit,
-    });
+    onChange((prev) => ({
+      ...prev,
+      district: limit !== 'all' ? 'all' : prev.district,
+      maxDistanceKm: prev.maxDistanceKm === limit ? 'all' : limit,
+    }));
   };
 
   const handleGenreClick = (g: GenreId) => {
-    const nextGenre = filters.genre === g ? 'all' : g;
-    const scopeConflicts = nextGenre !== 'all' && !matchesCravingScope(nextGenre, filters.scope);
-    onChange({
-      ...filters,
-      genre: nextGenre,
-      scope: scopeConflicts ? 'all' : filters.scope,
+    onChange((prev) => {
+      const nextGenre = prev.genre === g ? 'all' : g;
+      const scopeConflicts = nextGenre !== 'all' && !matchesCravingScope(nextGenre, prev.scope);
+      return {
+        ...prev,
+        genre: nextGenre,
+        scope: scopeConflicts ? 'all' : prev.scope,
+      };
     });
   };
 
@@ -103,7 +113,7 @@ export function FilterBar({
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            onClick={() => onChange({ ...filters, district: 'all' })}
+            onClick={() => onChange((prev) => ({ ...prev, district: 'all' }))}
             className={`cct-pill px-3 py-1.5 rounded-full text-xs font-black ${
               filters.district === 'all'
                 ? 'bg-[#1E1B18] text-[#FACC15]'
@@ -116,7 +126,9 @@ export function FilterBar({
             <button
               key={d}
               type="button"
-              onClick={() => onChange({ ...filters, district: filters.district === d ? 'all' : d })}
+              onClick={() =>
+                onChange((prev) => ({ ...prev, district: prev.district === d ? 'all' : d }))
+              }
               className={`cct-pill px-3 py-1.5 rounded-full text-xs font-bold ${
                 filters.district === d
                   ? 'bg-[#10B981] text-white'
@@ -135,7 +147,7 @@ export function FilterBar({
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            onClick={() => onChange({ ...filters, genre: 'all' })}
+            onClick={() => onChange((prev) => ({ ...prev, genre: 'all' }))}
             className={`cct-pill px-3 py-1.5 rounded-full text-xs font-black ${
               filters.genre === 'all'
                 ? 'bg-[#1E1B18] text-[#FACC15]'
@@ -171,7 +183,7 @@ export function FilterBar({
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
-              onClick={() => onChange({ ...filters, priceTier: 'all' })}
+              onClick={() => onChange((prev) => ({ ...prev, priceTier: 'all' }))}
               className={`cct-pill px-3 py-1.5 rounded-full text-xs font-black ${
                 filters.priceTier === 'all'
                   ? 'bg-[#1E1B18] text-[#FACC15]'
@@ -185,7 +197,10 @@ export function FilterBar({
                 key={tier}
                 type="button"
                 onClick={() =>
-                  onChange({ ...filters, priceTier: filters.priceTier === tier ? 'all' : tier })
+                  onChange((prev) => ({
+                    ...prev,
+                    priceTier: prev.priceTier === tier ? 'all' : tier,
+                  }))
                 }
                 className={`cct-pill px-3 py-1.5 rounded-full text-xs font-black ${
                   filters.priceTier === tier
@@ -231,7 +246,7 @@ export function FilterBar({
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
-              onClick={() => onChange({ ...filters, bookingOnly: !filters.bookingOnly })}
+              onClick={() => onChange((prev) => ({ ...prev, bookingOnly: !prev.bookingOnly }))}
               className={`cct-pill px-3.5 py-1.5 rounded-full text-xs font-black inline-flex items-center gap-1.5 ${
                 filters.bookingOnly
                   ? 'bg-[#10B981] text-white'
@@ -244,7 +259,7 @@ export function FilterBar({
 
             <button
               type="button"
-              onClick={() => onChange({ ...filters, risingOnly: !filters.risingOnly })}
+              onClick={() => onChange((prev) => ({ ...prev, risingOnly: !prev.risingOnly }))}
               className={`cct-pill px-3.5 py-1.5 rounded-full text-xs font-black inline-flex items-center gap-1.5 ${
                 filters.risingOnly
                   ? 'bg-[#EF4444] text-white'

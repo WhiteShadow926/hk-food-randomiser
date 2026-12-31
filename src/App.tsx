@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw, UtensilsCrossed } from 'lucide-react';
 import { FilterBar } from './components/FilterBar';
 import { FoodMap } from './components/FoodMap';
@@ -88,6 +88,7 @@ export function App() {
   const [isLocating, setIsLocating] = useState(false);
   const [gpsNotice, setGpsNotice] = useState<string | null>(null);
   const [focusMapNonce, setFocusMapNonce] = useState(0);
+  const locatingRef = useRef(false);
 
   const t = UI_COPY[lang];
 
@@ -126,7 +127,7 @@ export function App() {
     };
   }, []);
 
-  // Automatically fetch live OpenStreetMap nearby dining spots (3km radius) whenever userLocation is set inside HK
+  // Automatically fetch live HK nearby dining spots (CSDI + OSM fallback) whenever userLocation is set
   useEffect(() => {
     if (!userLocation) {
       setNearbyOsmSpots([]);
@@ -137,7 +138,7 @@ export function App() {
     let cancelled = false;
     setIsFetchingNearby(true);
 
-    fetchNearbyOsmRestaurants(userLocation.lat, userLocation.lng, 3000)
+    fetchNearbyOsmRestaurants(userLocation.lat, userLocation.lng, 3500)
       .then((osmSpots) => {
         if (cancelled) return;
         setNearbyOsmSpots(osmSpots);
@@ -304,39 +305,64 @@ export function App() {
     });
   };
 
+  const applyUserLocation = (nextLoc: UserLocation) => {
+    // Synchronously mark nearby scan as active in the same render frame to prevent any 0-pool flash
+    setIsFetchingNearby(true);
+    setUserLocation(nextLoc);
+    setFilters((prev) => ({ ...prev, sortByDistance: true }));
+  };
+
   const handleLocateGps = () => {
     if (!('geolocation' in navigator)) {
       setGpsNotice(t.gpsUnsupportedMsg);
       return;
     }
+    if (locatingRef.current) return;
 
+    locatingRef.current = true;
     setIsLocating(true);
     setGpsNotice(null);
 
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        const inHk = isInsideHongKong(latitude, longitude);
-        const area = inHk ? resolveHongKongNeighborhood(latitude, longitude) : null;
-        setUserLocation({
-          lat: latitude,
-          lng: longitude,
-          source: 'gps',
-          labelZh: area?.areaZh,
-          labelEn: area?.areaEn,
-        });
-        setFilters((prev) => ({ ...prev, sortByDistance: true }));
-        setIsLocating(false);
+    const onSuccess = (pos: GeolocationPosition) => {
+      locatingRef.current = false;
+      const { latitude, longitude } = pos.coords;
+      const inHk = isInsideHongKong(latitude, longitude);
+      const area = inHk ? resolveHongKongNeighborhood(latitude, longitude) : null;
+      applyUserLocation({
+        lat: latitude,
+        lng: longitude,
+        source: 'gps',
+        labelZh: area?.areaZh,
+        labelEn: area?.areaEn,
+      });
+      setIsLocating(false);
 
-        if (!inHk) {
-          setGpsNotice(t.gpsOutsideHkMsg);
+      if (!inHk) {
+        setGpsNotice(t.gpsOutsideHkMsg);
+      }
+    };
+
+    const onFinalError = (err: GeolocationPositionError) => {
+      locatingRef.current = false;
+      setIsLocating(false);
+      setGpsNotice(err.code === 1 ? t.gpsDeniedMsg : t.gpsTimeoutMsg);
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      onSuccess,
+      (err) => {
+        // On desktop/indoor devices, high-accuracy GPS frequently times out; fall back to Wi-Fi/network geolocation
+        if (err.code !== 1) {
+          navigator.geolocation.getCurrentPosition(onSuccess, onFinalError, {
+            enableHighAccuracy: false,
+            timeout: 6000,
+            maximumAge: 600000,
+          });
+          return;
         }
+        onFinalError(err);
       },
-      () => {
-        setIsLocating(false);
-        setGpsNotice(t.gpsDeniedMsg);
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 4500, maximumAge: 300000 }
     );
   };
 
@@ -347,14 +373,13 @@ export function App() {
     labelEn: string;
   }) => {
     setGpsNotice(null);
-    setUserLocation({
+    applyUserLocation({
       lat: preset.lat,
       lng: preset.lng,
       source: 'preset',
       labelZh: preset.labelZh,
       labelEn: preset.labelEn,
     });
-    setFilters((prev) => ({ ...prev, sortByDistance: true }));
   };
 
   const handleClearLocation = () => {
@@ -466,6 +491,7 @@ export function App() {
           onClearHistory={handleClearHistory}
           onChangeFilters={setFilters}
           onRequestLocation={handleLocateGps}
+          onSelectPresetLocation={handleSelectPresetLocation}
           onApplyGenreFilter={handleApplyGenreFilter}
           onResetFilters={handleResetFilters}
         />

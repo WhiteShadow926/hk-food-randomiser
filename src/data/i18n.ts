@@ -135,8 +135,13 @@ export const UI_COPY: Record<
     clearPinBtn: string;
     presetHint: string;
     gpsDeniedMsg: string;
+    gpsTimeoutMsg: string;
     gpsUnsupportedMsg: string;
     gpsOutsideHkMsg: string;
+    needLocationTitle: string;
+    needLocationSub: string;
+    enableGpsNowBtn: string;
+    quickMtrPickLabel: string;
     sortNearestLabel: string;
     sortFeaturedLabel: string;
     distanceLabel: string;
@@ -145,6 +150,7 @@ export const UI_COPY: Record<
     distance3km: string;
     distance5km: string;
     mapTitle: string;
+    mapZoomHint: string;
     mapPinsCount: (n: number) => string;
     hideMapBtn: string;
     showMapBtn: string;
@@ -255,8 +261,13 @@ export const UI_COPY: Record<
     clearPinBtn: '清除定位',
     presetHint: '或一鍵揀個港鐵站做起點：',
     gpsDeniedMsg: '未能存取瀏覽器 GPS 權限 — 你可以一鍵揀下面任何一個港鐵站計距離！',
+    gpsTimeoutMsg: 'GPS 訊號較弱或逾時 — 已可再試一次，或一鍵揀下面港鐵站計距離！',
     gpsUnsupportedMsg: '呢部裝置暫時唔支援 GPS — 請揀下面港鐵站做起點。',
     gpsOutsideHkMsg: '偵測到你而家唔喺香港境內，已顯示實際距離；亦可以揀下面香港港鐵站模擬搵食！',
+    needLocationTitle: '需要開啟定位先可以鎖定附近距離！',
+    needLocationSub: '允許瀏覽器 GPS 即時定位，或者一鍵揀下面港鐵站做起點，即刻幫你載入 1km / 3km 內餐廳！',
+    enableGpsNowBtn: '允許 GPS 即時定位',
+    quickMtrPickLabel: '或即揀港鐵站起點：',
     sortNearestLabel: '由近至遠',
     sortFeaturedLabel: '精選排序',
     distanceLabel: '距離範圍',
@@ -265,6 +276,7 @@ export const UI_COPY: Record<
     distance3km: '≤ 3 km',
     distance5km: '≤ 5 km',
     mapTitle: '小屁孩香港搵食地圖 (OpenStreetMap)',
+    mapZoomHint: '支援滑鼠滾輪 & 手機雙指縮放',
     mapPinsCount: (n) => `${n} 個美食座標`,
     hideMapBtn: '收起地圖',
     showMapBtn: '展開地圖',
@@ -374,8 +386,13 @@ export const UI_COPY: Record<
     clearPinBtn: 'Clear Pin',
     presetHint: 'Or pick an HK MTR hub start point:',
     gpsDeniedMsg: 'GPS permission was denied — tap any HK MTR hub below to calculate distances!',
+    gpsTimeoutMsg: 'GPS signal timed out — tap again to retry, or pick an HK MTR hub below!',
     gpsUnsupportedMsg: 'Geolocation is not supported on this device — pick an HK hub below.',
     gpsOutsideHkMsg: 'Detected outside Hong Kong — showing real distances, or tap an HK MTR hub below to test nearby spots!',
+    needLocationTitle: 'Enable location to use Nearby distance lock!',
+    needLocationSub: 'Allow browser GPS or tap an HK MTR start pin below to load spots within 1km / 3km immediately!',
+    enableGpsNowBtn: 'Enable Live GPS Now',
+    quickMtrPickLabel: 'Or quick-pick an MTR start pin:',
     sortNearestLabel: 'Nearest First',
     sortFeaturedLabel: 'Featured Order',
     distanceLabel: 'Distance Radius',
@@ -384,6 +401,7 @@ export const UI_COPY: Record<
     distance3km: '≤ 3 km',
     distance5km: '≤ 5 km',
     mapTitle: 'Rascal HK Food Map (OpenStreetMap)',
+    mapZoomHint: 'Mouse scroll & 2-finger pinch zoom enabled',
     mapPinsCount: (n) => `${n} map pins`,
     hideMapBtn: 'Hide Map',
     showMapBtn: 'Show Map',

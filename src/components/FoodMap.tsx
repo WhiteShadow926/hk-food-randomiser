@@ -63,7 +63,11 @@ export function FoodMap({
     const map = L.map(mapContainerRef.current, {
       center: HK_DEFAULT_CENTER,
       zoom: HK_DEFAULT_ZOOM,
-      scrollWheelZoom: false,
+      scrollWheelZoom: true,
+      touchZoom: true,
+      doubleClickZoom: true,
+      boxZoom: true,
+      dragging: true,
     });
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -246,8 +250,14 @@ export function FoodMap({
       .addTo(map);
 
     userMarkerRef.current = marker;
-    map.flyTo([userLocation.lat, userLocation.lng], 14, { duration: 0.7 });
   }, [isOpen, userLocation, lang, t.youAreHereLabel]);
+
+  // Smoothly fly to userLocation only when coordinates change (so toggling language preserves manual zoom)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!isOpen || !map || !userLocation) return;
+    map.flyTo([userLocation.lat, userLocation.lng], 14, { duration: 0.7 });
+  }, [isOpen, userLocation?.lat, userLocation?.lng]);
 
   // Smoothly fly to selectedSpot and open its popup
   useEffect(() => {
@@ -272,6 +282,9 @@ export function FoodMap({
           <h2 className="text-sm sm:text-base font-black text-white">{t.mapTitle}</h2>
           <span className="cct-badge bg-[#10B981] text-white text-xs font-black px-2.5 py-0.5 rounded-full">
             {t.mapPinsCount(restaurants.length)}
+          </span>
+          <span className="hidden sm:inline-block text-[11px] font-bold text-[#D6D3D1]">
+            • {t.mapZoomHint}
           </span>
         </div>
 

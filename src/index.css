@@ -115,6 +115,7 @@
 .leaflet-container {
   font-family: 'Fredoka', 'Noto Sans HK', system-ui, -apple-system, sans-serif;
   z-index: 0;
+  touch-action: none;
 }
 
 .leaflet-container img {
