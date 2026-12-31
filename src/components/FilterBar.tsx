@@ -1,5 +1,6 @@
-import { CalendarCheck, Flame, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { CalendarCheck, Flame, Navigation, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import {
+  ALL_DISTANCE_LIMITS,
   ALL_DISTRICTS,
   ALL_GENRES,
   ALL_PRICE_TIERS,
@@ -7,33 +8,55 @@ import {
   GENRE_LABELS,
   UI_COPY,
 } from '../data/i18n';
-import type { FilterState, Language } from '../types/food';
+import type { DistanceLimit, FilterState, Language, UserLocation } from '../types/food';
 import { GenreFoodIcon } from './FoodIcons';
 
 interface FilterBarProps {
   lang: Language;
   filters: FilterState;
+  userLocation: UserLocation | null;
   shownCount: number;
   totalCount: number;
   onChange: (next: FilterState) => void;
   onReset: () => void;
+  onRequestLocation: () => void;
 }
 
 export function FilterBar({
   lang,
   filters,
+  userLocation,
   shownCount,
   totalCount,
   onChange,
   onReset,
+  onRequestLocation,
 }: FilterBarProps) {
   const t = UI_COPY[lang];
   const hasActiveFilter =
     filters.district !== 'all' ||
     filters.genre !== 'all' ||
     filters.priceTier !== 'all' ||
+    filters.maxDistanceKm !== 'all' ||
     filters.bookingOnly ||
     filters.risingOnly;
+
+  const getDistanceLabel = (limit: DistanceLimit) => {
+    if (limit === 'all') return t.distanceAny;
+    if (limit === 1) return t.distanceWalk1km;
+    if (limit === 3) return t.distance3km;
+    return t.distance5km;
+  };
+
+  const handleDistanceClick = (limit: DistanceLimit) => {
+    if (limit !== 'all' && !userLocation) {
+      onRequestLocation();
+    }
+    onChange({
+      ...filters,
+      maxDistanceKm: filters.maxDistanceKm === limit ? 'all' : limit,
+    });
+  };
 
   return (
     <section className="cct-card bg-white p-4 sm:p-5 space-y-4">
@@ -127,8 +150,8 @@ export function FilterBar({
         </div>
       </div>
 
-      {/* Price & Quick Feature Toggles */}
-      <div className="grid sm:grid-cols-2 gap-4 pt-1">
+      {/* Price, Distance Radius & Quick Toggles */}
+      <div className="grid md:grid-cols-3 gap-4 pt-1">
         <div className="space-y-1.5">
           <p className="text-xs font-black uppercase tracking-wide text-[#78716C]">
             {t.priceLabel}
@@ -159,6 +182,31 @@ export function FilterBar({
                 }`}
               >
                 {tier}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="text-xs font-black uppercase tracking-wide text-[#78716C] flex items-center gap-1">
+            <Navigation className="w-3.5 h-3.5 text-[#10B981]" />
+            <span>{t.distanceLabel}</span>
+          </p>
+          <div className="flex items-center gap-2 flex-wrap">
+            {ALL_DISTANCE_LIMITS.map((limit) => (
+              <button
+                key={String(limit)}
+                type="button"
+                onClick={() => handleDistanceClick(limit)}
+                className={`cct-pill px-3 py-1.5 rounded-full text-xs font-black ${
+                  filters.maxDistanceKm === limit
+                    ? limit === 'all'
+                      ? 'bg-[#1E1B18] text-[#FACC15]'
+                      : 'bg-[#10B981] text-white'
+                    : 'bg-white text-[#1E1B18] hover:bg-[#ECFDF5]'
+                }`}
+              >
+                {getDistanceLabel(limit)}
               </button>
             ))}
           </div>

@@ -96,6 +96,58 @@
   scrollbar-width: none;
 }
 
+/* Leaflet + Cha Chaan Teng Pop-Art Map Overrides */
+.leaflet-container {
+  font-family: 'Fredoka', 'Noto Sans HK', system-ui, -apple-system, sans-serif;
+  z-index: 0;
+}
+
+.leaflet-container img {
+  max-width: none !important;
+}
+
+.leaflet-popup-content-wrapper {
+  background: #FFF8E7;
+  color: #1E1B18;
+  border: 3px solid #1E1B18;
+  border-radius: 1rem;
+  box-shadow: 4px 4px 0px #1E1B18;
+  padding: 0;
+}
+
+.leaflet-popup-content {
+  margin: 12px 14px;
+}
+
+.leaflet-popup-tip {
+  background: #1E1B18;
+}
+
+.leaflet-popup-close-button {
+  color: #1E1B18 !important;
+  font-weight: 900 !important;
+  padding: 6px 8px 0 0 !important;
+}
+
+@keyframes userRadarPulse {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  }
+  70% {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 12px rgba(16, 185, 129, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+.cct-user-pin {
+  animation: userRadarPulse 1.8s infinite;
+}
+
 @keyframes popBounce {
   0% {
     transform: scale(0.92);

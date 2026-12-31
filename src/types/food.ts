@@ -26,12 +26,24 @@ export type DistrictId =
 
 export type RandomiserMode = 'genre' | 'spot';
 
+export type DistanceLimit = 'all' | 1 | 3 | 5;
+
+export interface UserLocation {
+  lat: number;
+  lng: number;
+  source: 'gps' | 'preset';
+  labelZh?: string;
+  labelEn?: string;
+}
+
 export interface FilterState {
   district: DistrictId | 'all';
   genre: GenreId | 'all';
   priceTier: PriceTier | 'all';
   bookingOnly: boolean;
   risingOnly: boolean;
+  maxDistanceKm: DistanceLimit;
+  sortByDistance: boolean;
 }
 
 export interface Restaurant {

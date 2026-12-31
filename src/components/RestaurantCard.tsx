@@ -1,18 +1,32 @@
-import { CalendarCheck, ExternalLink, Flame, MapPin } from 'lucide-react';
+import { CalendarCheck, ExternalLink, Flame, Map as MapIcon, MapPin, Navigation } from 'lucide-react';
 import { DISTRICT_LABELS, GENRE_LABELS, UI_COPY } from '../data/i18n';
-import type { Language, Restaurant } from '../types/food';
+import type { Language, Restaurant, UserLocation } from '../types/food';
+import { formatDistance, formatWalkEstimate } from '../utils/geo';
+import { getGoogleMapsUrl, getOpenRiceUrl } from '../utils/links';
 import { GenreFoodIcon } from './FoodIcons';
 
 interface RestaurantCardProps {
   spot: Restaurant;
   lang: Language;
   isSelected: boolean;
+  distanceKm?: number;
+  userLocation: UserLocation | null;
   onSelect: (spot: Restaurant) => void;
+  onShowOnMap: (spot: Restaurant) => void;
 }
 
-export function RestaurantCard({ spot, lang, isSelected, onSelect }: RestaurantCardProps) {
+export function RestaurantCard({
+  spot,
+  lang,
+  isSelected,
+  distanceKm,
+  userLocation,
+  onSelect,
+  onShowOnMap,
+}: RestaurantCardProps) {
   const t = UI_COPY[lang];
   const genreInfo = GENRE_LABELS[spot.genre];
+  const walkEst = distanceKm !== undefined ? formatWalkEstimate(distanceKm, lang) : null;
 
   return (
     <article
@@ -49,8 +63,15 @@ export function RestaurantCard({ spot, lang, isSelected, onSelect }: RestaurantC
         </div>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-bold">
+          {distanceKm !== undefined && (
+            <span className="inline-flex items-center gap-1 bg-[#1E1B18] text-[#FACC15] border-2 border-[#1E1B18] rounded-md px-1.5 py-0.5 font-black">
+              <Navigation className="w-3 h-3" />
+              {formatDistance(distanceKm, lang)}
+              {walkEst ? ` • ${walkEst}` : ''}
+            </span>
+          )}
           <span className="inline-flex items-center gap-0.5 bg-[#ECFDF5] border-2 border-[#1E1B18] rounded-md px-1.5 py-0.5">
             <MapPin className="w-3 h-3 text-[#10B981]" />
             {DISTRICT_LABELS[spot.district][lang]}
@@ -75,20 +96,42 @@ export function RestaurantCard({ spot, lang, isSelected, onSelect }: RestaurantC
           )}
         </div>
 
-        <div className="flex items-center justify-between pt-1.5 border-t-2 border-dashed border-[#E7DEC8]">
-          <span className="text-[11px] font-bold text-[#78716C] truncate">
-            {lang === 'zh' ? spot.vibeTagZh : spot.vibeTagEn}
-          </span>
-          <a
-            href={spot.openRiceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="text-xs font-black text-[#EF4444] hover:underline inline-flex items-center gap-1 shrink-0"
+        <div className="flex items-center justify-between gap-2 pt-2 border-t-2 border-dashed border-[#E7DEC8]">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onShowOnMap(spot);
+            }}
+            className="text-xs font-black text-[#1E1B18] hover:text-[#10B981] inline-flex items-center gap-1 cursor-pointer shrink-0"
           >
-            OpenRice
-            <ExternalLink className="w-3 h-3" />
-          </a>
+            <MapIcon className="w-3.5 h-3.5 text-[#10B981]" />
+            <span>{t.showOnMapBtn}</span>
+          </button>
+
+          <div className="flex items-center gap-2">
+            <a
+              href={getGoogleMapsUrl(spot, userLocation)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="text-xs font-black text-[#059669] hover:underline inline-flex items-center gap-0.5 shrink-0"
+            >
+              Maps
+              <ExternalLink className="w-3 h-3" />
+            </a>
+            <span className="text-[#D6D3D1]">•</span>
+            <a
+              href={getOpenRiceUrl(spot, lang)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="text-xs font-black text-[#EF4444] hover:underline inline-flex items-center gap-0.5 shrink-0"
+            >
+              OpenRice
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
         </div>
       </div>
     </article>

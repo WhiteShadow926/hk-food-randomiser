@@ -1,13 +1,23 @@
 import { useMemo, useState } from 'react';
 import { RotateCcw, UtensilsCrossed } from 'lucide-react';
 import { FilterBar } from './components/FilterBar';
+import { FoodMap } from './components/FoodMap';
 import { RascalMascotIcon } from './components/FoodIcons';
+import { LocationBar } from './components/LocationBar';
 import { RestaurantCard } from './components/RestaurantCard';
 import { RisingStarsShelf } from './components/RisingStarsShelf';
 import { SlotMachine } from './components/SlotMachine';
 import { UI_COPY } from './data/i18n';
 import { MOCK_RESTAURANTS } from './data/mockRestaurants';
-import type { FilterState, GenreId, Language, RandomiserMode, Restaurant } from './types/food';
+import type {
+  FilterState,
+  GenreId,
+  Language,
+  RandomiserMode,
+  Restaurant,
+  UserLocation,
+} from './types/food';
+import { calculateDistanceKm, isInsideHongKong } from './utils/geo';
 
 const DEFAULT_FILTERS: FilterState = {
   district: 'all',
@@ -15,6 +25,8 @@ const DEFAULT_FILTERS: FilterState = {
   priceTier: 'all',
   bookingOnly: false,
   risingOnly: false,
+  maxDistanceKm: 'all',
+  sortByDistance: true,
 };
 
 export function App() {
@@ -22,6 +34,10 @@ export function App() {
   const [mode, setMode] = useState<RandomiserMode>('spot');
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [selectedSpot, setSelectedSpot] = useState<Restaurant | null>(null);
+  const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
+  const [isLocating, setIsLocating] = useState(false);
+  const [gpsNotice, setGpsNotice] = useState<string | null>(null);
+  const [focusMapNonce, setFocusMapNonce] = useState(0);
 
   const t = UI_COPY[lang];
 
@@ -30,19 +46,99 @@ export function App() {
     []
   );
 
+  // Compute live Haversine distance (km) from userLocation to all 50 spots
+  const distanceBySpotId = useMemo<Record<string, number>>(() => {
+    if (!userLocation) return {};
+    const map: Record<string, number> = {};
+    for (const spot of MOCK_RESTAURANTS) {
+      map[spot.id] = calculateDistanceKm(userLocation.lat, userLocation.lng, spot.lat, spot.lng);
+    }
+    return map;
+  }, [userLocation]);
+
   const filteredRestaurants = useMemo(() => {
-    return MOCK_RESTAURANTS.filter((spot) => {
+    const filtered = MOCK_RESTAURANTS.filter((spot) => {
       if (filters.district !== 'all' && spot.district !== filters.district) return false;
       if (filters.genre !== 'all' && spot.genre !== filters.genre) return false;
       if (filters.priceTier !== 'all' && spot.priceTier !== filters.priceTier) return false;
       if (filters.bookingOnly && !spot.hasOpenRiceBooking) return false;
       if (filters.risingOnly && !spot.isRisingStar) return false;
+      if (userLocation && filters.maxDistanceKm !== 'all') {
+        const dist = distanceBySpotId[spot.id];
+        if (dist !== undefined && dist > filters.maxDistanceKm) return false;
+      }
       return true;
     });
-  }, [filters]);
+
+    if (userLocation && filters.sortByDistance) {
+      return [...filtered].sort(
+        (a, b) => (distanceBySpotId[a.id] ?? 9999) - (distanceBySpotId[b.id] ?? 9999)
+      );
+    }
+
+    return filtered;
+  }, [filters, userLocation, distanceBySpotId]);
+
+  const handleLocateGps = () => {
+    if (!('geolocation' in navigator)) {
+      setGpsNotice(t.gpsUnsupportedMsg);
+      return;
+    }
+
+    setIsLocating(true);
+    setGpsNotice(null);
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        setUserLocation({
+          lat: latitude,
+          lng: longitude,
+          source: 'gps',
+        });
+        setFilters((prev) => ({ ...prev, sortByDistance: true }));
+        setIsLocating(false);
+
+        if (!isInsideHongKong(latitude, longitude)) {
+          setGpsNotice(t.gpsOutsideHkMsg);
+        }
+      },
+      () => {
+        setIsLocating(false);
+        setGpsNotice(t.gpsDeniedMsg);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
+
+  const handleSelectPresetLocation = (preset: {
+    lat: number;
+    lng: number;
+    labelZh: string;
+    labelEn: string;
+  }) => {
+    setGpsNotice(null);
+    setUserLocation({
+      lat: preset.lat,
+      lng: preset.lng,
+      source: 'preset',
+      labelZh: preset.labelZh,
+      labelEn: preset.labelEn,
+    });
+    setFilters((prev) => ({ ...prev, sortByDistance: true }));
+  };
+
+  const handleClearLocation = () => {
+    setUserLocation(null);
+    setGpsNotice(null);
+    setFilters((prev) => ({ ...prev, maxDistanceKm: 'all' }));
+  };
 
   const handleResetFilters = () => {
-    setFilters(DEFAULT_FILTERS);
+    setFilters((prev) => ({
+      ...DEFAULT_FILTERS,
+      sortByDistance: prev.sortByDistance,
+    }));
   };
 
   const handleApplyGenreFilter = (genre: GenreId) => {
@@ -54,13 +150,20 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleShowOnMap = (spot: Restaurant) => {
+    setSelectedSpot(spot);
+    setFocusMapNonce((n) => n + 1);
+    const el = document.getElementById('food-map');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
     <div className="min-h-screen flex flex-col">
       {/* Classic Cha Chaan Teng Mosaic Tile Strip */}
       <div className="cct-tile-strip h-5 w-full" aria-hidden="true" />
 
-      {/* Top Navigation Header */}
-      <header className="sticky top-0 z-20 bg-[#FFF8E7]/95 backdrop-blur-sm border-b-[3px] border-[#1E1B18]">
+      {/* Top Navigation Header (z-50 stays cleanly above isolated Leaflet map) */}
+      <header className="sticky top-0 z-50 bg-[#FFF8E7]/95 backdrop-blur-sm border-b-[3px] border-[#1E1B18]">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-12 h-12 rounded-2xl bg-[#FACC15] border-[3px] border-[#1E1B18] shadow-[3px_3px_0px_#1E1B18] flex items-center justify-center shrink-0">
@@ -111,10 +214,38 @@ export function App() {
           allRestaurants={MOCK_RESTAURANTS}
           filteredRestaurants={filteredRestaurants}
           filters={filters}
+          userLocation={userLocation}
+          distanceBySpotId={distanceBySpotId}
           selectedSpot={selectedSpot}
           onSelectSpot={setSelectedSpot}
           onApplyGenreFilter={handleApplyGenreFilter}
           onResetFilters={handleResetFilters}
+        />
+
+        {/* Phase 3: Browser GPS & HK Hub Location Bar */}
+        <LocationBar
+          lang={lang}
+          userLocation={userLocation}
+          isLocating={isLocating}
+          gpsNotice={gpsNotice}
+          sortByDistance={filters.sortByDistance}
+          onLocateGps={handleLocateGps}
+          onSelectPreset={handleSelectPresetLocation}
+          onClearLocation={handleClearLocation}
+          onToggleSortByDistance={() =>
+            setFilters((prev) => ({ ...prev, sortByDistance: !prev.sortByDistance }))
+          }
+        />
+
+        {/* Phase 3: Interactive Leaflet + OpenStreetMap Map View */}
+        <FoodMap
+          lang={lang}
+          restaurants={filteredRestaurants}
+          selectedSpot={selectedSpot}
+          userLocation={userLocation}
+          distanceBySpotId={distanceBySpotId}
+          focusMapNonce={focusMapNonce}
+          onSelectSpot={setSelectedSpot}
         />
 
         {/* Rising Stars Feature Shelf */}
@@ -129,14 +260,16 @@ export function App() {
           }
         />
 
-        {/* Smart HK Filters */}
+        {/* Smart HK Filters (now with Distance Radius) */}
         <FilterBar
           lang={lang}
           filters={filters}
+          userLocation={userLocation}
           shownCount={filteredRestaurants.length}
           totalCount={MOCK_RESTAURANTS.length}
           onChange={setFilters}
           onReset={handleResetFilters}
+          onRequestLocation={handleLocateGps}
         />
 
         {/* Filtered Restaurant Grid */}
@@ -172,7 +305,10 @@ export function App() {
                   spot={spot}
                   lang={lang}
                   isSelected={selectedSpot?.id === spot.id}
+                  distanceKm={distanceBySpotId[spot.id]}
+                  userLocation={userLocation}
                   onSelect={handleSelectSpotAndScrollTop}
+                  onShowOnMap={handleShowOnMap}
                 />
               ))}
             </div>

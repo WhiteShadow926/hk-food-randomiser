@@ -6,6 +6,7 @@ import {
   Filter,
   Flame,
   MapPin,
+  Navigation,
   RotateCcw,
   Sparkles,
   Target,
@@ -25,7 +26,10 @@ import type {
   Language,
   RandomiserMode,
   Restaurant,
+  UserLocation,
 } from '../types/food';
+import { formatDistance, formatWalkEstimate } from '../utils/geo';
+import { getGoogleMapsUrl, getOpenRiceUrl } from '../utils/links';
 import { GenreFoodIcon, MilkTeaIcon, PineappleBunIcon } from './FoodIcons';
 
 interface SlotMachineProps {
@@ -35,6 +39,8 @@ interface SlotMachineProps {
   allRestaurants: Restaurant[];
   filteredRestaurants: Restaurant[];
   filters: FilterState;
+  userLocation: UserLocation | null;
+  distanceBySpotId: Record<string, number>;
   selectedSpot: Restaurant | null;
   onSelectSpot: (spot: Restaurant) => void;
   onApplyGenreFilter: (genre: GenreId) => void;
@@ -48,6 +54,8 @@ export function SlotMachine({
   allRestaurants,
   filteredRestaurants,
   filters,
+  userLocation,
+  distanceBySpotId,
   selectedSpot,
   onSelectSpot,
   onApplyGenreFilter,
@@ -55,16 +63,29 @@ export function SlotMachine({
 }: SlotMachineProps) {
   const t = UI_COPY[lang];
 
-  // In Genre Mode, respect district/price/booking/rising filters (ignore active genre filter so all eligible genres can spin)
+  // In Genre Mode, respect district/price/booking/rising/distance filters (ignore active genre filter so all eligible genres can spin)
   const genreModeRestaurants = useMemo(() => {
     return allRestaurants.filter((spot) => {
       if (filters.district !== 'all' && spot.district !== filters.district) return false;
       if (filters.priceTier !== 'all' && spot.priceTier !== filters.priceTier) return false;
       if (filters.bookingOnly && !spot.hasOpenRiceBooking) return false;
       if (filters.risingOnly && !spot.isRisingStar) return false;
+      if (userLocation && filters.maxDistanceKm !== 'all') {
+        const dist = distanceBySpotId[spot.id];
+        if (dist !== undefined && dist > filters.maxDistanceKm) return false;
+      }
       return true;
     });
-  }, [allRestaurants, filters.district, filters.priceTier, filters.bookingOnly, filters.risingOnly]);
+  }, [
+    allRestaurants,
+    filters.district,
+    filters.priceTier,
+    filters.bookingOnly,
+    filters.risingOnly,
+    filters.maxDistanceKm,
+    userLocation,
+    distanceBySpotId,
+  ]);
 
   const eligibleGenres = useMemo(() => {
     const set = new Set<GenreId>();
@@ -77,7 +98,6 @@ export function SlotMachine({
   const [isSpinning, setIsSpinning] = useState(false);
   const [lockedReels, setLockedReels] = useState<[boolean, boolean, boolean]>([false, false, false]);
 
-  // Reel display states
   const [genreReels, setGenreReels] = useState<[GenreId, GenreId, GenreId]>([
     'cha_chaan_teng',
     'dim_sum',
@@ -117,8 +137,14 @@ export function SlotMachine({
 
   const winningGenreSpots = useMemo(() => {
     if (!winningGenre) return [];
-    return genreModeRestaurants.filter((s) => s.genre === winningGenre);
-  }, [winningGenre, genreModeRestaurants]);
+    const list = genreModeRestaurants.filter((s) => s.genre === winningGenre);
+    if (userLocation && filters.sortByDistance) {
+      return [...list].sort(
+        (a, b) => (distanceBySpotId[a.id] ?? 9999) - (distanceBySpotId[b.id] ?? 9999)
+      );
+    }
+    return list;
+  }, [winningGenre, genreModeRestaurants, userLocation, filters.sortByDistance, distanceBySpotId]);
 
   const handleSpin = () => {
     if (isSpinning || activePoolCount === 0) return;
@@ -133,7 +159,6 @@ export function SlotMachine({
         setIsSpinning(false);
         return;
       }
-      // Choose winning genre (avoid immediate repeat when possible)
       let targetGenre = eligibleGenres[Math.floor(Math.random() * eligibleGenres.length)];
       if (eligibleGenres.length > 1 && targetGenre === winningGenre) {
         const others = eligibleGenres.filter((g) => g !== winningGenre);
@@ -256,7 +281,13 @@ export function SlotMachine({
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const showSpotTicket = selectedSpot !== null && (mode === 'spot' || winningGenre === null || selectedSpot.genre === winningGenre);
+  const showSpotTicket =
+    selectedSpot !== null &&
+    (mode === 'spot' || winningGenre === null || selectedSpot.genre === winningGenre);
+
+  const selectedDistKm = selectedSpot ? distanceBySpotId[selectedSpot.id] : undefined;
+  const selectedWalkEst =
+    selectedDistKm !== undefined ? formatWalkEstimate(selectedDistKm, lang) : null;
 
   return (
     <section className="cct-card-lg bg-[#FFFBEB] overflow-hidden">
@@ -331,7 +362,7 @@ export function SlotMachine({
           </button>
         </div>
 
-        {/* Main 3-Reel Slot Cabinet + Lever Button */}
+        {/* Main 3-Reel Slot Cabinet + Order Ticket */}
         <div className="grid lg:grid-cols-[1.2fr_1fr] gap-6 items-stretch">
           {/* Left: 3-Reel Window & Spin CTA */}
           <div className="rounded-2xl bg-[#1E1B18] p-3 sm:p-4 flex flex-col justify-between gap-4">
@@ -535,27 +566,30 @@ export function SlotMachine({
                   </div>
                 </div>
 
-                {/* Top matching spots inside this genre */}
                 <div className="space-y-2">
-                  {winningGenreSpots.slice(0, 3).map((spot) => (
-                    <button
-                      key={spot.id}
-                      type="button"
-                      onClick={() => onSelectSpot(spot)}
-                      className="w-full text-left rounded-xl bg-[#FFF8E7] hover:bg-[#FEF3C7] border-2 border-[#1E1B18] px-3 py-2 flex items-center justify-between gap-2 transition-colors cursor-pointer"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-black text-sm text-[#1E1B18] truncate">
-                          {spot.nameZh}{' '}
-                          <span className="font-bold text-xs text-[#57534E]">{spot.nameEn}</span>
-                        </p>
-                        <p className="text-xs font-semibold text-[#57534E] truncate">
-                          {DISTRICT_LABELS[spot.district][lang]} • {spot.priceTier}
-                        </p>
-                      </div>
-                      <span className="text-xs font-black text-[#EF4444] shrink-0">→</span>
-                    </button>
-                  ))}
+                  {winningGenreSpots.slice(0, 3).map((spot) => {
+                    const spotDist = distanceBySpotId[spot.id];
+                    return (
+                      <button
+                        key={spot.id}
+                        type="button"
+                        onClick={() => onSelectSpot(spot)}
+                        className="w-full text-left rounded-xl bg-[#FFF8E7] hover:bg-[#FEF3C7] border-2 border-[#1E1B18] px-3 py-2 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-black text-sm text-[#1E1B18] truncate">
+                            {spot.nameZh}{' '}
+                            <span className="font-bold text-xs text-[#57534E]">{spot.nameEn}</span>
+                          </p>
+                          <p className="text-xs font-semibold text-[#57534E] truncate">
+                            {DISTRICT_LABELS[spot.district][lang]} • {spot.priceTier}
+                            {spotDist !== undefined ? ` • 📍 ${formatDistance(spotDist, lang)}` : ''}
+                          </p>
+                        </div>
+                        <span className="text-xs font-black text-[#EF4444] shrink-0">→</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
@@ -583,9 +617,18 @@ export function SlotMachine({
                   <span className="cct-badge bg-[#FACC15] text-[#1E1B18] text-xs font-black px-2.5 py-0.5 rounded-full">
                     ★ {t.winnerTicketLabel}
                   </span>
-                  <span className="text-xs font-black px-2.5 py-0.5 rounded-full border-2 border-[#1E1B18] bg-[#FFF8E7]">
-                    HK{selectedSpot.priceTier}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {selectedDistKm !== undefined && (
+                      <span className="text-xs font-black px-2.5 py-0.5 rounded-full border-2 border-[#1E1B18] bg-[#1E1B18] text-[#FACC15] inline-flex items-center gap-1">
+                        <Navigation className="w-3 h-3" />
+                        {formatDistance(selectedDistKm, lang)}
+                        {selectedWalkEst ? ` • ${selectedWalkEst}` : ''}
+                      </span>
+                    )}
+                    <span className="text-xs font-black px-2.5 py-0.5 rounded-full border-2 border-[#1E1B18] bg-[#FFF8E7]">
+                      HK{selectedSpot.priceTier}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex items-start gap-3">
@@ -643,15 +686,29 @@ export function SlotMachine({
                   )}
                 </div>
 
-                <a
-                  href={selectedSpot.openRiceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="cct-btn w-full bg-[#FACC15] hover:bg-[#FDE047] text-[#1E1B18] font-black text-sm py-2.5 px-4 flex items-center justify-center gap-1.5"
-                >
-                  <span>{t.openRiceBtn}</span>
-                  <ExternalLink className="w-4 h-4" />
-                </a>
+                {/* One-Tap Navigation & OpenRice CTAs */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
+                  <a
+                    href={getGoogleMapsUrl(selectedSpot, userLocation)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="cct-btn bg-[#10B981] hover:bg-[#059669] text-white font-black text-xs sm:text-sm py-2.5 px-3 flex items-center justify-center gap-1.5"
+                  >
+                    <Navigation className="w-4 h-4 shrink-0" />
+                    <span>{t.googleMapsBtn}</span>
+                  </a>
+                  <a
+                    href={getOpenRiceUrl(selectedSpot, lang)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="cct-btn bg-[#FACC15] hover:bg-[#FDE047] text-[#1E1B18] font-black text-xs sm:text-sm py-2.5 px-3 flex items-center justify-center gap-1.5"
+                  >
+                    <span>
+                      {selectedSpot.hasOpenRiceBooking ? t.openRiceBookBtn : t.openRiceBtn}
+                    </span>
+                    <ExternalLink className="w-4 h-4 shrink-0" />
+                  </a>
+                </div>
               </div>
             ) : (
               <div className="py-6 flex-1 flex flex-col items-center justify-center text-center gap-3">
