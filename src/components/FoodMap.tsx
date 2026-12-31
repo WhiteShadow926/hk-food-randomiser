@@ -3,7 +3,7 @@ import L from 'leaflet';
 import { ChevronDown, ChevronUp, Map as MapIcon } from 'lucide-react';
 import { DISTRICT_LABELS, GENRE_LABELS, UI_COPY } from '../data/i18n';
 import type { Language, Restaurant, UserLocation } from '../types/food';
-import { formatDistance, formatWalkEstimate } from '../utils/geo';
+import { formatDistance, formatWalkEstimate, getSpotAreaLabel } from '../utils/geo';
 import { getGoogleMapsUrl, getOpenRiceUrl } from '../utils/links';
 
 interface FoodMapProps {
@@ -169,7 +169,7 @@ export function FoodMap({
             ${escapeHtml(spot.nameZh)}
           </div>
           <div style="font-size:11px;font-weight:700;color:#57534E;">
-            ${escapeHtml(spot.nameEn)} • ${escapeHtml(DISTRICT_LABELS[spot.district][lang])}
+            ${escapeHtml(spot.nameEn)} • ${escapeHtml(getSpotAreaLabel(spot, lang, DISTRICT_LABELS))}
           </div>
           <div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#FFFFFF;border:1.5px solid #1E1B18;font-size:11px;font-weight:800;color:#1E1B18;">
             ${escapeHtml(spot.signatureDishZh)}

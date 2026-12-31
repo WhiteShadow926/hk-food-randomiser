@@ -151,6 +151,10 @@ export async function submitRestaurantPulse(restaurantId: string): Promise<{
   cloudSynced: boolean;
 }> {
   savePulsedIdToday(restaurantId);
+  // Live OpenStreetMap nearby venues are not in the curated Postgres FK table; store love locally
+  if (restaurantId.startsWith('osm-')) {
+    return { inserted: true, cloudSynced: false };
+  }
   const client = getSupabaseClient();
   if (!client) {
     return { inserted: true, cloudSynced: false };

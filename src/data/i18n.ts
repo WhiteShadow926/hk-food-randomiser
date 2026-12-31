@@ -85,6 +85,14 @@ export const UI_COPY: Record<
     unlockBtn: string;
     lockNearby1km: string;
     lockNearby3km: string;
+    scanningNearby: string;
+    liveNearbyTag: string;
+    nearbyLoadedMsg: (n: number) => string;
+    poolTabTitle: (n: number) => string;
+    historyTabTitle: (n: number) => string;
+    poolSub: string;
+    poolEmpty: string;
+    expandTo3kmBtn: (n: number) => string;
     historyTitle: string;
     historySub: string;
     clearHistoryBtn: string;
@@ -197,6 +205,14 @@ export const UI_COPY: Record<
     unlockBtn: '解鎖',
     lockNearby1km: '我附近 ≤1km',
     lockNearby3km: '我附近 ≤3km',
+    scanningNearby: '正在搜尋你附近實時餐廳⋯⋯',
+    liveNearbyTag: '附近實時',
+    nearbyLoadedMsg: (n) => `已連同 OpenStreetMap 載入附近 ${n} 間實時店舖！`,
+    poolTabTitle: (n) => `機內名單 (${n})`,
+    historyTabTitle: (n) => `已扭紀錄 (${n})`,
+    poolSub: '跟隨你揀選嘅篩選條件即時更新',
+    poolEmpty: '目前篩選條件下暫無可抽項目',
+    expandTo3kmBtn: (n) => `放寬至我附近 ≤3km（有 ${n} 間！）`,
     historyTitle: '扭蛋紀錄單',
     historySub: '名單內項目唔會重複抽中',
     clearHistoryBtn: '清空紀錄',
@@ -308,6 +324,14 @@ export const UI_COPY: Record<
     unlockBtn: 'Unlock',
     lockNearby1km: 'Nearby ≤1km',
     lockNearby3km: 'Nearby ≤3km',
+    scanningNearby: 'Scanning real nearby spots...',
+    liveNearbyTag: 'Live Nearby',
+    nearbyLoadedMsg: (n) => `Loaded ${n} live nearby spots from OpenStreetMap!`,
+    poolTabTitle: (n) => `Active Pool (${n})`,
+    historyTabTitle: (n) => `Rolled (${n})`,
+    poolSub: 'Updates live with your active filters',
+    poolEmpty: 'No spots match your active filters',
+    expandTo3kmBtn: (n) => `Expand to Nearby ≤3km (${n} spots!)`,
     historyTitle: 'Track Record',
     historySub: 'Listed items will not repeat',
     clearHistoryBtn: 'Clear List',

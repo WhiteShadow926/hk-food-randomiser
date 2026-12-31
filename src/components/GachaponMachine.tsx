@@ -5,9 +5,12 @@ import {
   ExternalLink,
   Filter,
   Flame,
+  ListChecks,
+  Loader2,
   Lock,
   MapPin,
   Navigation,
+  Radio,
   RotateCcw,
   Sparkles,
   Target,
@@ -37,7 +40,7 @@ import type {
   Restaurant,
   UserLocation,
 } from '../types/food';
-import { formatDistance, formatWalkEstimate } from '../utils/geo';
+import { formatDistance, formatWalkEstimate, getSpotAreaLabel } from '../utils/geo';
 import { getGoogleMapsUrl, getOpenRiceUrl } from '../utils/links';
 import { GenreFoodIcon, MilkTeaIcon, PineappleBunIcon } from './FoodIcons';
 
@@ -50,6 +53,8 @@ interface GachaponMachineProps {
   filters: FilterState;
   userLocation: UserLocation | null;
   distanceBySpotId: Record<string, number>;
+  isScanningNearby: boolean;
+  within3kmCount: number;
   selectedSpot: Restaurant | null;
   pulsedIds: Set<string>;
   history: GachaHistoryItem[];
@@ -65,6 +70,7 @@ interface GachaponMachineProps {
 }
 
 type GachaStage = 'idle' | 'cranking' | 'dropping' | 'cracking' | 'revealed';
+type SideTab = 'pool' | 'history';
 
 interface DomeCapsule {
   id: number;
@@ -79,7 +85,6 @@ interface DomeCapsule {
   delayMs: number;
 }
 
-// 22 large overlapping capsules packed edge-to-edge filling the entire glass dome
 const PACKED_DOME_CAPSULES: DomeCapsule[] = [
   { id: 1, genre: 'cha_chaan_teng', shellColor: '#FACC15', left: '-2%', top: '2%', rotate: -18, size: 'lg', zIndex: 10, vortexClass: 'animate-vortex-1', delayMs: 0 },
   { id: 2, genre: 'dim_sum', shellColor: '#EF4444', left: '16%', top: '-2%', rotate: 14, size: 'xl', zIndex: 10, vortexClass: 'animate-vortex-2', delayMs: 45 },
@@ -175,6 +180,8 @@ export function GachaponMachine({
   filters,
   userLocation,
   distanceBySpotId,
+  isScanningNearby,
+  within3kmCount,
   selectedSpot,
   pulsedIds,
   history,
@@ -189,6 +196,8 @@ export function GachaponMachine({
   onResetFilters,
 }: GachaponMachineProps) {
   const t = UI_COPY[lang];
+
+  const [sideTab, setSideTab] = useState<SideTab>('pool');
 
   const excludedSpotIds = useMemo(() => {
     const set = new Set<string>();
@@ -206,17 +215,20 @@ export function GachaponMachine({
     return set;
   }, [history]);
 
-  // All spots matching current filters in Genre Mode (respecting CravingScope + district/price/booking/rising/distance)
   const genreModeAllMatching = useMemo(() => {
+    if (filters.maxDistanceKm !== 'all' && !userLocation) return [];
     return allRestaurants.filter((spot) => {
       if (!matchesCravingScope(spot.genre, filters.scope)) return false;
-      if (filters.district !== 'all' && spot.district !== filters.district) return false;
+      if (filters.district !== 'all') {
+        const spotDistrict = spot.isLiveNearby ? spot.matchedHub : spot.district;
+        if (spotDistrict !== filters.district) return false;
+      }
       if (filters.priceTier !== 'all' && spot.priceTier !== filters.priceTier) return false;
       if (filters.bookingOnly && !spot.hasOpenRiceBooking) return false;
       if (filters.risingOnly && !spot.isRisingStar) return false;
       if (userLocation && filters.maxDistanceKm !== 'all') {
         const dist = distanceBySpotId[spot.id];
-        if (dist !== undefined && dist > filters.maxDistanceKm) return false;
+        if (dist === undefined || dist > filters.maxDistanceKm) return false;
       }
       return true;
     });
@@ -267,6 +279,13 @@ export function GachaponMachine({
     return () => clearAllTimers();
   }, []);
 
+  // Auto-clear stale winningGenre if filters change and exclude it
+  useEffect(() => {
+    if (winningGenre && !genreModeAllMatching.some((s) => s.genre === winningGenre)) {
+      setWinningGenre(null);
+    }
+  }, [genreModeAllMatching, winningGenre]);
+
   const isAnimating = stage === 'cranking' || stage === 'dropping' || stage === 'cracking';
 
   const handleModeSwitch = (nextMode: RandomiserMode) => {
@@ -282,7 +301,6 @@ export function GachaponMachine({
       scope: nextScope,
       genre: 'all',
     });
-    // When targeting a single special category (Dessert / Drinks / Bar), switch straight to Spot Capsule mode so users roll real shops immediately!
     if (
       (nextScope === 'dessert_only' || nextScope === 'drinks_only' || nextScope === 'bar_only') &&
       mode === 'genre'
@@ -347,7 +365,7 @@ export function GachaponMachine({
     onChangeFilters({
       ...filters,
       district,
-      maxDistanceKm: district === 'all' ? 'all' : filters.maxDistanceKm,
+      maxDistanceKm: 'all',
     });
   };
 
@@ -431,8 +449,8 @@ export function GachaponMachine({
         genreId: targetSpot.genre,
         titleZh: targetSpot.nameZh,
         titleEn: targetSpot.nameEn,
-        subtitleZh: `${DISTRICT_LABELS[targetSpot.district].zh} • ${targetSpot.priceTier}`,
-        subtitleEn: `${DISTRICT_LABELS[targetSpot.district].en} • ${targetSpot.priceTier}`,
+        subtitleZh: `${getSpotAreaLabel(targetSpot, 'zh', DISTRICT_LABELS)} • ${targetSpot.priceTier}`,
+        subtitleEn: `${getSpotAreaLabel(targetSpot, 'en', DISTRICT_LABELS)} • ${targetSpot.priceTier}`,
         createdAt: Date.now(),
       });
     }, 1720);
@@ -454,8 +472,8 @@ export function GachaponMachine({
       genreId: pick.genre,
       titleZh: pick.nameZh,
       titleEn: pick.nameEn,
-      subtitleZh: `${DISTRICT_LABELS[pick.district].zh} • ${pick.priceTier}`,
-      subtitleEn: `${DISTRICT_LABELS[pick.district].en} • ${pick.priceTier}`,
+      subtitleZh: `${getSpotAreaLabel(pick, 'zh', DISTRICT_LABELS)} • ${pick.priceTier}`,
+      subtitleEn: `${getSpotAreaLabel(pick, 'en', DISTRICT_LABELS)} • ${pick.priceTier}`,
       createdAt: Date.now(),
     });
   };
@@ -499,36 +517,11 @@ export function GachaponMachine({
     label: string;
     activeClass: string;
   }[] = [
-    {
-      id: 'all',
-      emoji: '✨',
-      label: t.scopeAll,
-      activeClass: 'bg-[#1E1B18] text-[#FACC15]',
-    },
-    {
-      id: 'meals_only',
-      emoji: '🍱',
-      label: t.scopeMealsOnly,
-      activeClass: 'bg-[#FACC15] text-[#1E1B18]',
-    },
-    {
-      id: 'dessert_only',
-      emoji: '🍧',
-      label: t.scopeDessertOnly,
-      activeClass: 'bg-[#F472B6] text-white',
-    },
-    {
-      id: 'drinks_only',
-      emoji: '🧋',
-      label: t.scopeDrinksOnly,
-      activeClass: 'bg-[#8B5CF6] text-white',
-    },
-    {
-      id: 'bar_only',
-      emoji: '🍷',
-      label: t.scopeBarOnly,
-      activeClass: 'bg-[#E11D48] text-white',
-    },
+    { id: 'all', emoji: '✨', label: t.scopeAll, activeClass: 'bg-[#1E1B18] text-[#FACC15]' },
+    { id: 'meals_only', emoji: '🍱', label: t.scopeMealsOnly, activeClass: 'bg-[#FACC15] text-[#1E1B18]' },
+    { id: 'dessert_only', emoji: '🍧', label: t.scopeDessertOnly, activeClass: 'bg-[#F472B6] text-white' },
+    { id: 'drinks_only', emoji: '🧋', label: t.scopeDrinksOnly, activeClass: 'bg-[#8B5CF6] text-white' },
+    { id: 'bar_only', emoji: '🍷', label: t.scopeBarOnly, activeClass: 'bg-[#E11D48] text-white' },
   ];
 
   return (
@@ -588,13 +581,13 @@ export function GachaponMachine({
             </button>
           )}
           <span className="cct-badge bg-[#FACC15] text-[#1E1B18] text-xs font-black px-2.5 py-0.5 rounded-full">
-            {t.poolCount(activePoolCount)}
+            {isScanningNearby ? t.scanningNearby : t.poolCount(activePoolCount)}
           </span>
         </div>
       </div>
 
       <div className="p-4 sm:p-5 lg:p-6 space-y-5">
-        {/* Top Controls Row: Dual Mode Switcher + Easy Craving Scope & Location Lock Card */}
+        {/* Top Controls Row: Dual Mode Switcher + Craving Scope & Location Lock Card */}
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3 max-w-xl mx-auto">
             <button
@@ -638,16 +631,13 @@ export function GachaponMachine({
             </button>
           </div>
 
-          {/* Clean Unified Machine Control Card: Row 1 Craving Scope + Row 2 Location Lock */}
           <div className="rounded-2xl bg-white border-[2.5px] border-[#1E1B18] shadow-[3px_3px_0px_#1E1B18] px-3.5 py-3 space-y-2.5">
-            {/* Row 1: 1-Tap Craving Scope (Meals Only vs Dessert / Drinks / Bar) */}
+            {/* Row 1: Craving Mode */}
             <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-xs font-black text-[#1E1B18] inline-flex items-center gap-1.5">
-                  <Wine className="w-3.5 h-3.5 text-[#EF4444]" />
-                  <span>{t.scopeLabel}</span>
-                </span>
-              </div>
+              <span className="text-xs font-black text-[#1E1B18] inline-flex items-center gap-1.5">
+                <Wine className="w-3.5 h-3.5 text-[#EF4444]" />
+                <span>{t.scopeLabel}</span>
+              </span>
               <div className="flex items-center gap-1.5 flex-wrap">
                 {scopePills.map((pill) => {
                   const isActive = filters.scope === pill.id;
@@ -758,8 +748,8 @@ export function GachaponMachine({
           </div>
         </div>
 
-        {/* Main 3-Column Hero: [1. Deluxe 扭蛋機 Cabinet | 2. Opening Stage & Ticket | 3. Track Record Beside It] */}
-        <div className="grid lg:grid-cols-[1.08fr_1.02fr_0.88fr] gap-5 items-stretch">
+        {/* Main 3-Column Hero: [1. Deluxe 扭蛋機 Cabinet | 2. Opening Stage & Ticket | 3. Live Active Pool / Track Record] */}
+        <div className="grid lg:grid-cols-[1.08fr_1.02fr_0.9fr] gap-5 items-stretch">
           {/* COLUMN 1: Deluxe Packed Cha Chaan Teng 扭蛋機 Cabinet */}
           <div className="flex flex-col items-center justify-between gap-4">
             <div
@@ -767,14 +757,12 @@ export function GachaponMachine({
                 stage === 'cranking' ? 'animate-gacha-shake' : ''
               }`}
             >
-              {/* Golden Star Finial Crown Knob */}
               <div className="flex justify-center -mb-1.5 relative z-10">
                 <div className="w-10 h-5 rounded-t-full bg-[#FACC15] border-[3px] border-b-0 border-[#1E1B18] flex items-center justify-center">
                   <span className="w-2 h-2 rounded-full bg-white border border-[#1E1B18]" />
                 </div>
               </div>
 
-              {/* 1. Arched Diner Top Cap */}
               <div className="mx-3 bg-[#EF4444] border-[3.5px] border-b-0 border-[#1E1B18] rounded-t-[2.25rem] px-4 py-2.5 flex items-center justify-between shadow-[4px_0px_0px_#1E1B18]">
                 <div className="flex items-center gap-1.5">
                   <span
@@ -791,7 +779,6 @@ export function GachaponMachine({
                 </span>
               </div>
 
-              {/* 2. Stuffed-Full Panoramic Glass Capsule Globe */}
               <div className="gacha-dome-glass rounded-[1.85rem] h-60 sm:h-64 relative overflow-hidden">
                 {PACKED_DOME_CAPSULES.map((cap) => (
                   <div
@@ -847,10 +834,8 @@ export function GachaponMachine({
                 />
               </div>
 
-              {/* 3. Jade Mosaic Waist Trim */}
               <div className="mx-2 h-3.5 cct-tile-strip border-x-[3.5px] border-[#1E1B18]" />
 
-              {/* 4. Red Mechanical Control Deck */}
               <div className="mx-1 bg-[#EF4444] border-[3.5px] border-t-0 border-[#1E1B18] rounded-b-[1.85rem] shadow-[5px_5px_0px_#1E1B18] p-3.5 sm:p-4 relative grid grid-cols-[0.78fr_1.18fr_1fr] gap-2.5 items-center">
                 <span className="absolute top-2 left-2.5 w-2 h-2 rounded-full bg-[#FDE047] border border-[#1E1B18]" />
                 <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-[#FDE047] border border-[#1E1B18]" />
@@ -924,9 +909,14 @@ export function GachaponMachine({
               </div>
             </div>
 
-            {/* Big Chunky Action CTA / Exhausted Refill / Zero-Filter Guardrail */}
+            {/* Big Chunky Action CTA / Scanning / Exhausted Refill / Zero-Filter Guardrail */}
             <div className="w-full max-w-[390px] mx-auto">
-              {isExhaustedByHistory ? (
+              {isScanningNearby && activePoolCount === 0 ? (
+                <div className="rounded-xl bg-[#ECFDF5] border-[3px] border-[#1E1B18] shadow-[4px_4px_0px_#1E1B18] p-3.5 text-center flex items-center justify-center gap-2">
+                  <Loader2 className="w-5 h-5 text-[#10B981] animate-spin shrink-0" />
+                  <p className="font-black text-sm text-[#065F46]">{t.scanningNearby}</p>
+                </div>
+              ) : isExhaustedByHistory ? (
                 <div className="rounded-xl bg-[#FEF3C7] border-[3px] border-[#1E1B18] shadow-[4px_4px_0px_#1E1B18] p-3.5 text-center space-y-2">
                   <p className="font-black text-sm text-[#1E1B18]">🎉 {t.allExhaustedTitle}</p>
                   <p className="text-xs font-semibold text-[#57534E]">{t.allExhaustedSub}</p>
@@ -943,14 +933,26 @@ export function GachaponMachine({
                 <div className="rounded-xl bg-white border-[3px] border-[#1E1B18] shadow-[4px_4px_0px_#1E1B18] p-3.5 text-center space-y-2">
                   <p className="font-black text-sm text-[#1E1B18]">{t.zeroPoolTitle}</p>
                   <p className="text-xs font-semibold text-[#57534E]">{t.zeroPoolSub}</p>
-                  <button
-                    type="button"
-                    onClick={onResetFilters}
-                    className="cct-btn bg-[#FACC15] hover:bg-[#FDE047] text-[#1E1B18] font-black text-sm px-4 py-2 inline-flex items-center gap-1.5"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    {t.resetFiltersBtn}
-                  </button>
+                  <div className="flex items-center justify-center gap-2 flex-wrap">
+                    {filters.maxDistanceKm === 1 && within3kmCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleLockNearby(3)}
+                        className="cct-btn bg-[#10B981] hover:bg-[#059669] text-white font-black text-xs sm:text-sm px-3.5 py-2 inline-flex items-center gap-1.5"
+                      >
+                        <Navigation className="w-4 h-4" />
+                        <span>{t.expandTo3kmBtn(within3kmCount)}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onResetFilters}
+                      className="cct-btn bg-[#FACC15] hover:bg-[#FDE047] text-[#1E1B18] font-black text-xs sm:text-sm px-4 py-2 inline-flex items-center gap-1.5"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      {t.resetFiltersBtn}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <button
@@ -1097,7 +1099,7 @@ export function GachaponMachine({
                             <span className="font-bold text-xs text-[#57534E]">{spot.nameEn}</span>
                           </p>
                           <p className="text-xs font-semibold text-[#57534E] truncate">
-                            {DISTRICT_LABELS[spot.district][lang]} • {spot.priceTier}
+                            {getSpotAreaLabel(spot, lang, DISTRICT_LABELS)} • {spot.priceTier}
                             {spotDist !== undefined ? ` • 📍 ${formatDistance(spotDist, lang)}` : ''}
                           </p>
                         </div>
@@ -1161,13 +1163,19 @@ export function GachaponMachine({
                     <div className="mt-1.5 flex items-center gap-1.5 flex-wrap text-xs font-bold">
                       <span className="inline-flex items-center gap-1 bg-[#ECFDF5] border-2 border-[#1E1B18] rounded-md px-2 py-0.5">
                         <MapPin className="w-3.5 h-3.5 text-[#10B981]" />
-                        {DISTRICT_LABELS[selectedSpot.district][lang]}
+                        {getSpotAreaLabel(selectedSpot, lang, DISTRICT_LABELS)}
                       </span>
                       <span
                         className={`inline-flex items-center border-2 border-[#1E1B18] rounded-md px-2 py-0.5 ${GENRE_LABELS[selectedSpot.genre].bgClass}`}
                       >
                         {GENRE_LABELS[selectedSpot.genre][lang]}
                       </span>
+                      {selectedSpot.isLiveNearby && (
+                        <span className="inline-flex items-center gap-1 bg-[#DBEAFE] text-[#1D4ED8] border-2 border-[#1E1B18] rounded-md px-2 py-0.5">
+                          <Radio className="w-3 h-3" />
+                          {t.liveNearbyTag}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1250,109 +1258,235 @@ export function GachaponMachine({
                   <TwoToneCapsule genre="cha_chaan_teng" shellColor="#EF4444" size="xl" />
                 </div>
                 <p className="font-bold text-sm sm:text-base text-[#44403C] max-w-xs">
-                  {t.gachaIdlePrompt}
+                  {isScanningNearby ? t.scanningNearby : t.gachaIdlePrompt}
                 </p>
               </div>
             )}
           </div>
 
-          {/* COLUMN 3: Side-by-Side Randomiser Track Record (No-Repeat History Clipboard) */}
+          {/* COLUMN 3: 2-Tab Side Clipboard — Live Active Pool (Synced with Filters) & No-Repeat Track Record */}
           <aside className="cct-card bg-[#FFF8E7] flex flex-col overflow-hidden">
-            <div className="bg-[#1E1B18] text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h3 className="text-sm font-black text-[#FACC15] flex items-center gap-1.5">
-                  <ClipboardList className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{t.historyTitle}</span>
-                </h3>
-                <p className="text-[10px] font-bold text-[#D6D3D1] truncate">{t.historySub}</p>
-              </div>
+            {/* 2-Tab Switcher Header */}
+            <div className="bg-[#1E1B18] p-2 grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSideTab('pool')}
+                className={`rounded-xl px-2.5 py-2 text-xs font-black flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  sideTab === 'pool'
+                    ? 'bg-[#FACC15] text-[#1E1B18]'
+                    : 'bg-[#292524] text-[#D6D3D1] hover:text-white'
+                }`}
+              >
+                <ListChecks className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{t.poolTabTitle(activePoolCount)}</span>
+              </button>
 
-              {history.length > 0 && (
-                <button
-                  type="button"
-                  onClick={onClearHistory}
-                  className="cct-pill bg-[#EF4444] hover:bg-[#DC2626] text-white border-white/80 text-[11px] font-black px-2.5 py-1 rounded-lg inline-flex items-center gap-1 shrink-0"
-                >
-                  <Trash2 className="w-3 h-3" />
-                  <span>{t.clearHistoryBtn}</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setSideTab('history')}
+                className={`rounded-xl px-2.5 py-2 text-xs font-black flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  sideTab === 'history'
+                    ? 'bg-[#EF4444] text-white'
+                    : 'bg-[#292524] text-[#D6D3D1] hover:text-white'
+                }`}
+              >
+                <ClipboardList className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{t.historyTabTitle(history.length)}</span>
+              </button>
             </div>
 
-            {history.length > 0 && (
-              <div className="px-3.5 py-1.5 bg-[#FEF3C7] border-b-2 border-[#1E1B18] flex items-center justify-between text-[11px] font-black text-[#92400E]">
-                <span>{t.historyCountBadge(history.length)}</span>
-                <span>{t.poolCount(activePoolCount)}</span>
-              </div>
-            )}
-
-            <div className="flex-1 p-3 overflow-y-auto max-h-[380px] space-y-2">
-              {history.length === 0 ? (
-                <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-center px-3 gap-2.5 text-[#78716C]">
-                  <ClipboardList className="w-10 h-10 opacity-40" />
-                  <p className="text-xs font-bold leading-relaxed">{t.historyEmpty}</p>
-                </div>
-              ) : (
-                history.map((item, idx) => {
-                  const numberLabel = history.length - idx;
-                  const isCurrent = item.kind === 'spot' && selectedSpot?.id === item.spotId;
-                  return (
-                    <div
-                      key={item.key}
-                      onClick={() => handleHistoryItemClick(item)}
-                      className={`rounded-xl border-2 border-[#1E1B18] px-2.5 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                        isCurrent
-                          ? 'bg-[#FEF3C7] ring-2 ring-[#EF4444]'
-                          : 'bg-white hover:bg-[#FFFBEB]'
-                      }`}
+            {sideTab === 'pool' ? (
+              <>
+                <div className="px-3.5 py-1.5 bg-[#ECFDF5] border-b-2 border-[#1E1B18] flex items-center justify-between gap-2 text-[11px] font-black text-[#065F46]">
+                  <span className="truncate">{t.poolSub}</span>
+                  {history.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSideTab('history')}
+                      className="text-[#EF4444] hover:underline shrink-0 cursor-pointer"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[10px] font-black bg-[#1E1B18] text-[#FACC15] rounded-md px-1.5 py-0.5 shrink-0">
-                          #{numberLabel}
-                        </span>
-                        <div
-                          className={`w-8 h-8 rounded-lg border-2 border-[#1E1B18] flex items-center justify-center shrink-0 ${GENRE_LABELS[item.genreId].bgClass}`}
-                        >
-                          <GenreFoodIcon genre={item.genreId} className="w-6 h-6" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1">
-                            <p className="font-black text-xs text-[#1E1B18] truncate">
-                              {item.titleZh}
-                            </p>
-                            <span
-                              className={`text-[9px] font-black px-1 rounded border border-[#1E1B18] shrink-0 ${
-                                item.kind === 'genre'
-                                  ? 'bg-[#FACC15] text-[#1E1B18]'
-                                  : 'bg-[#ECFDF5] text-[#065F46]'
-                              }`}
-                            >
-                              {item.kind === 'genre' ? t.historyGenreTag : t.historySpotTag}
+                      {t.historyCountBadge(history.length)}
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex-1 p-3 overflow-y-auto max-h-[380px] space-y-2">
+                  {isScanningNearby && activePoolCount === 0 ? (
+                    <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-center gap-2 text-[#065F46]">
+                      <Loader2 className="w-7 h-7 animate-spin text-[#10B981]" />
+                      <p className="text-xs font-black">{t.scanningNearby}</p>
+                    </div>
+                  ) : mode === 'genre' ? (
+                    eligibleGenres.length === 0 ? (
+                      <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-center px-3 gap-2 text-[#78716C]">
+                        <ListChecks className="w-9 h-9 opacity-40" />
+                        <p className="text-xs font-bold">{t.poolEmpty}</p>
+                      </div>
+                    ) : (
+                      eligibleGenres.map((g) => {
+                        const countInGenre = genreModeAvailableSpots.filter((s) => s.genre === g).length;
+                        return (
+                          <div
+                            key={g}
+                            className="rounded-xl border-2 border-[#1E1B18] bg-white px-2.5 py-2 flex items-center justify-between gap-2"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div
+                                className={`w-8 h-8 rounded-lg border-2 border-[#1E1B18] flex items-center justify-center shrink-0 ${GENRE_LABELS[g].bgClass}`}
+                              >
+                                <GenreFoodIcon genre={g} className="w-6 h-6" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-black text-xs text-[#1E1B18] truncate">
+                                  {GENRE_LABELS[g].zh}
+                                </p>
+                                <p className="text-[10px] font-semibold text-[#57534E] truncate">
+                                  {GENRE_LABELS[g].en}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="text-[10px] font-black bg-[#FFF8E7] border border-[#1E1B18] rounded-md px-1.5 py-0.5 shrink-0">
+                              {countInGenre} {lang === 'zh' ? '間' : 'spots'}
                             </span>
                           </div>
-                          <p className="text-[10px] font-semibold text-[#57534E] truncate">
-                            {lang === 'zh' ? item.subtitleZh : item.subtitleEn}
-                          </p>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onRemoveHistory(item.key);
-                        }}
-                        className="w-6 h-6 rounded-md hover:bg-[#FEF2F2] text-[#78716C] hover:text-[#EF4444] flex items-center justify-center shrink-0 cursor-pointer"
-                        aria-label="Remove item from track record"
-                        title={lang === 'zh' ? '放返入扭蛋機' : 'Return to pool'}
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                        );
+                      })
+                    )
+                  ) : availableSpotPool.length === 0 ? (
+                    <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-center px-3 gap-2 text-[#78716C]">
+                      <ListChecks className="w-9 h-9 opacity-40" />
+                      <p className="text-xs font-bold">{t.poolEmpty}</p>
                     </div>
-                  );
-                })
-              )}
-            </div>
+                  ) : (
+                    availableSpotPool.slice(0, 60).map((spot) => {
+                      const distKm = distanceBySpotId[spot.id];
+                      const isCurrent = selectedSpot?.id === spot.id;
+                      return (
+                        <button
+                          key={spot.id}
+                          type="button"
+                          onClick={() => onSelectSpot(spot)}
+                          className={`w-full text-left rounded-xl border-2 border-[#1E1B18] px-2.5 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                            isCurrent
+                              ? 'bg-[#FEF3C7] ring-2 ring-[#EF4444]'
+                              : 'bg-white hover:bg-[#FFFBEB]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div
+                              className={`w-8 h-8 rounded-lg border-2 border-[#1E1B18] flex items-center justify-center shrink-0 ${GENRE_LABELS[spot.genre].bgClass}`}
+                            >
+                              <GenreFoodIcon genre={spot.genre} className="w-6 h-6" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-black text-xs text-[#1E1B18] truncate">
+                                {spot.nameZh}
+                              </p>
+                              <p className="text-[10px] font-semibold text-[#57534E] truncate">
+                                {getSpotAreaLabel(spot, lang, DISTRICT_LABELS)} • {spot.priceTier}
+                              </p>
+                            </div>
+                          </div>
+                          {distKm !== undefined ? (
+                            <span className="text-[10px] font-black bg-[#1E1B18] text-[#FACC15] rounded-md px-1.5 py-0.5 shrink-0">
+                              {formatDistance(distKm, lang)}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-black text-[#10B981] shrink-0">
+                              {GENRE_LABELS[spot.genre].shortEmoji}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="px-3.5 py-1.5 bg-[#FEF3C7] border-b-2 border-[#1E1B18] flex items-center justify-between gap-2 text-[11px] font-black text-[#92400E]">
+                  <span className="truncate">{t.historySub}</span>
+                  {history.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={onClearHistory}
+                      className="cct-pill bg-[#EF4444] hover:bg-[#DC2626] text-white border-[#1E1B18] text-[10px] font-black px-2 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>{t.clearHistoryBtn}</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex-1 p-3 overflow-y-auto max-h-[380px] space-y-2">
+                  {history.length === 0 ? (
+                    <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-center px-3 gap-2.5 text-[#78716C]">
+                      <ClipboardList className="w-10 h-10 opacity-40" />
+                      <p className="text-xs font-bold leading-relaxed">{t.historyEmpty}</p>
+                    </div>
+                  ) : (
+                    history.map((item, idx) => {
+                      const numberLabel = history.length - idx;
+                      const isCurrent = item.kind === 'spot' && selectedSpot?.id === item.spotId;
+                      return (
+                        <div
+                          key={item.key}
+                          onClick={() => handleHistoryItemClick(item)}
+                          className={`rounded-xl border-2 border-[#1E1B18] px-2.5 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                            isCurrent
+                              ? 'bg-[#FEF3C7] ring-2 ring-[#EF4444]'
+                              : 'bg-white hover:bg-[#FFFBEB]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-[10px] font-black bg-[#1E1B18] text-[#FACC15] rounded-md px-1.5 py-0.5 shrink-0">
+                              #{numberLabel}
+                            </span>
+                            <div
+                              className={`w-8 h-8 rounded-lg border-2 border-[#1E1B18] flex items-center justify-center shrink-0 ${GENRE_LABELS[item.genreId].bgClass}`}
+                            >
+                              <GenreFoodIcon genre={item.genreId} className="w-6 h-6" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1">
+                                <p className="font-black text-xs text-[#1E1B18] truncate">
+                                  {item.titleZh}
+                                </p>
+                                <span
+                                  className={`text-[9px] font-black px-1 rounded border border-[#1E1B18] shrink-0 ${
+                                    item.kind === 'genre'
+                                      ? 'bg-[#FACC15] text-[#1E1B18]'
+                                      : 'bg-[#ECFDF5] text-[#065F46]'
+                                  }`}
+                                >
+                                  {item.kind === 'genre' ? t.historyGenreTag : t.historySpotTag}
+                                </span>
+                              </div>
+                              <p className="text-[10px] font-semibold text-[#57534E] truncate">
+                                {lang === 'zh' ? item.subtitleZh : item.subtitleEn}
+                              </p>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRemoveHistory(item.key);
+                            }}
+                            className="w-6 h-6 rounded-md hover:bg-[#FEF2F2] text-[#78716C] hover:text-[#EF4444] flex items-center justify-center shrink-0 cursor-pointer"
+                            aria-label="Remove item from track record"
+                            title={lang === 'zh' ? '放返入扭蛋機' : 'Return to pool'}
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </>
+            )}
           </aside>
         </div>
       </div>

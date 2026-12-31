@@ -9,6 +9,7 @@ import { RestaurantCard } from './components/RestaurantCard';
 import { RisingStarsShelf } from './components/RisingStarsShelf';
 import { UI_COPY, matchesCravingScope } from './data/i18n';
 import { MOCK_RESTAURANTS } from './data/mockRestaurants';
+import { fetchNearbyOsmRestaurants } from './services/osmNearby';
 import {
   fetchCloudRestaurants,
   loadPulsedIdsToday,
@@ -23,7 +24,11 @@ import type {
   Restaurant,
   UserLocation,
 } from './types/food';
-import { calculateDistanceKm, isInsideHongKong } from './utils/geo';
+import {
+  calculateDistanceKm,
+  isInsideHongKong,
+  resolveHongKongNeighborhood,
+} from './utils/geo';
 
 const HISTORY_STORAGE_KEY = 'rascal_gacha_track_record_v1';
 
@@ -62,6 +67,10 @@ function loadGachaHistory(): GachaHistoryItem[] {
   }
 }
 
+function normalizeName(name: string): string {
+  return name.toLowerCase().replace(/[\s\-_()（）'’.&]/g, '');
+}
+
 export function App() {
   const [lang, setLang] = useState<Language>('zh');
   const [mode, setMode] = useState<RandomiserMode>('spot');
@@ -69,6 +78,8 @@ export function App() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>(() =>
     enrichSeedDefaults(MOCK_RESTAURANTS)
   );
+  const [nearbyOsmSpots, setNearbyOsmSpots] = useState<Restaurant[]>([]);
+  const [isFetchingNearby, setIsFetchingNearby] = useState(false);
   const [cloudConnected, setCloudConnected] = useState(false);
   const [pulsedIds, setPulsedIds] = useState<Set<string>>(() => loadPulsedIdsToday());
   const [gachaHistory, setGachaHistory] = useState<GachaHistoryItem[]>(() => loadGachaHistory());
@@ -88,7 +99,7 @@ export function App() {
     }
   }, [gachaHistory]);
 
-  // Hydrate live cloud restaurants & merge cleanly with canonical local seed so new spots are never dropped
+  // Hydrate live cloud restaurants & merge cleanly with canonical local seed
   useEffect(() => {
     let active = true;
     fetchCloudRestaurants().then(({ restaurants: cloudSpots, connected }) => {
@@ -115,9 +126,59 @@ export function App() {
     };
   }, []);
 
+  // Automatically fetch live OpenStreetMap nearby dining spots (3km radius) whenever userLocation is set inside HK
+  useEffect(() => {
+    if (!userLocation) {
+      setNearbyOsmSpots([]);
+      setIsFetchingNearby(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsFetchingNearby(true);
+
+    fetchNearbyOsmRestaurants(userLocation.lat, userLocation.lng, 3000)
+      .then((osmSpots) => {
+        if (cancelled) return;
+        setNearbyOsmSpots(osmSpots);
+        setIsFetchingNearby(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setIsFetchingNearby(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userLocation]);
+
+  // Combine curated Supabase spots + deduplicated live OpenStreetMap nearby spots
+  const allCombinedRestaurants = useMemo(() => {
+    if (nearbyOsmSpots.length === 0) return restaurants;
+    const curatedNames = restaurants.map((r) => ({
+      normZh: normalizeName(r.nameZh),
+      normEn: normalizeName(r.nameEn),
+      lat: r.lat,
+      lng: r.lng,
+    }));
+
+    const uniqueNearby = nearbyOsmSpots.filter((osm) => {
+      const osmZh = normalizeName(osm.nameZh);
+      const osmEn = normalizeName(osm.nameEn);
+      return !curatedNames.some(
+        (cur) =>
+          calculateDistanceKm(cur.lat, cur.lng, osm.lat, osm.lng) < 0.2 &&
+          (cur.normZh === osmZh || cur.normEn === osmEn)
+      );
+    });
+
+    return [...restaurants, ...uniqueNearby];
+  }, [restaurants, nearbyOsmSpots]);
+
   const selectedSpot = useMemo(
-    () => restaurants.find((r) => r.id === selectedSpotId) ?? null,
-    [restaurants, selectedSpotId]
+    () => allCombinedRestaurants.find((r) => r.id === selectedSpotId) ?? null,
+    [allCombinedRestaurants, selectedSpotId]
   );
 
   const risingSpots = useMemo(() => {
@@ -129,23 +190,30 @@ export function App() {
   const distanceBySpotId = useMemo<Record<string, number>>(() => {
     if (!userLocation) return {};
     const map: Record<string, number> = {};
-    for (const spot of restaurants) {
+    for (const spot of allCombinedRestaurants) {
       map[spot.id] = calculateDistanceKm(userLocation.lat, userLocation.lng, spot.lat, spot.lng);
     }
     return map;
-  }, [userLocation, restaurants]);
+  }, [userLocation, allCombinedRestaurants]);
 
   const filteredRestaurants = useMemo(() => {
-    const filtered = restaurants.filter((spot) => {
+    if (filters.maxDistanceKm !== 'all' && !userLocation) {
+      return [];
+    }
+
+    const filtered = allCombinedRestaurants.filter((spot) => {
       if (!matchesCravingScope(spot.genre, filters.scope)) return false;
-      if (filters.district !== 'all' && spot.district !== filters.district) return false;
+      if (filters.district !== 'all') {
+        const spotDistrict = spot.isLiveNearby ? spot.matchedHub : spot.district;
+        if (spotDistrict !== filters.district) return false;
+      }
       if (filters.genre !== 'all' && spot.genre !== filters.genre) return false;
       if (filters.priceTier !== 'all' && spot.priceTier !== filters.priceTier) return false;
       if (filters.bookingOnly && !spot.hasOpenRiceBooking) return false;
       if (filters.risingOnly && !spot.isRisingStar) return false;
       if (userLocation && filters.maxDistanceKm !== 'all') {
         const dist = distanceBySpotId[spot.id];
-        if (dist !== undefined && dist > filters.maxDistanceKm) return false;
+        if (dist === undefined || dist > filters.maxDistanceKm) return false;
       }
       return true;
     });
@@ -157,7 +225,28 @@ export function App() {
     }
 
     return filtered;
-  }, [restaurants, filters, userLocation, distanceBySpotId]);
+  }, [allCombinedRestaurants, filters, userLocation, distanceBySpotId]);
+
+  // Helpful count within 3km for 1-tap expand button if 1km ever has 0 spots in a quiet area
+  const within3kmCount = useMemo(() => {
+    if (!userLocation) return 0;
+    return allCombinedRestaurants.filter((spot) => {
+      if (!matchesCravingScope(spot.genre, filters.scope)) return false;
+      if (filters.genre !== 'all' && spot.genre !== filters.genre) return false;
+      if (filters.priceTier !== 'all' && spot.priceTier !== filters.priceTier) return false;
+      if (filters.bookingOnly && !spot.hasOpenRiceBooking) return false;
+      if (filters.risingOnly && !spot.isRisingStar) return false;
+      const dist = distanceBySpotId[spot.id];
+      return dist !== undefined && dist <= 3;
+    }).length;
+  }, [allCombinedRestaurants, filters, userLocation, distanceBySpotId]);
+
+  // Auto-clear stale selectedSpot whenever active filters exclude it (never show a 13.3km card when <=1km is locked!)
+  useEffect(() => {
+    if (selectedSpotId && !filteredRestaurants.some((s) => s.id === selectedSpotId)) {
+      setSelectedSpotId(null);
+    }
+  }, [filteredRestaurants, selectedSpotId]);
 
   const handleAddHistory = (item: GachaHistoryItem) => {
     setGachaHistory((prev) => [item, ...prev]);
@@ -175,17 +264,27 @@ export function App() {
     if (pulsedIds.has(spot.id)) return;
 
     setPulsedIds((prev) => new Set(prev).add(spot.id));
-    setRestaurants((prev) =>
-      prev.map((item) =>
-        item.id === spot.id
-          ? {
-              ...item,
-              pulseCount30d: (item.pulseCount30d ?? 0) + 1,
-              risingScore: (item.risingScore ?? 0) + 5,
-            }
-          : item
-      )
-    );
+    if (spot.isLiveNearby) {
+      setNearbyOsmSpots((prev) =>
+        prev.map((item) =>
+          item.id === spot.id
+            ? { ...item, pulseCount30d: (item.pulseCount30d ?? 0) + 1 }
+            : item
+        )
+      );
+    } else {
+      setRestaurants((prev) =>
+        prev.map((item) =>
+          item.id === spot.id
+            ? {
+                ...item,
+                pulseCount30d: (item.pulseCount30d ?? 0) + 1,
+                risingScore: (item.risingScore ?? 0) + 5,
+              }
+            : item
+        )
+      );
+    }
 
     void submitRestaurantPulse(spot.id).then((res) => {
       if (res.cloudSynced && res.pulseCount30d !== undefined && res.risingScore !== undefined) {
@@ -217,15 +316,19 @@ export function App() {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { latitude, longitude } = pos.coords;
+        const inHk = isInsideHongKong(latitude, longitude);
+        const area = inHk ? resolveHongKongNeighborhood(latitude, longitude) : null;
         setUserLocation({
           lat: latitude,
           lng: longitude,
           source: 'gps',
+          labelZh: area?.areaZh,
+          labelEn: area?.areaEn,
         });
         setFilters((prev) => ({ ...prev, sortByDistance: true }));
         setIsLocating(false);
 
-        if (!isInsideHongKong(latitude, longitude)) {
+        if (!inHk) {
           setGpsNotice(t.gpsOutsideHkMsg);
         }
       },
@@ -256,6 +359,7 @@ export function App() {
 
   const handleClearLocation = () => {
     setUserLocation(null);
+    setNearbyOsmSpots([]);
     setGpsNotice(null);
     setFilters((prev) => ({ ...prev, maxDistanceKm: 'all' }));
   };
@@ -340,16 +444,18 @@ export function App() {
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:py-8 space-y-7">
-        {/* Hero Deluxe Cha Chaan Teng 扭蛋機 + Craving Scope + Location Lock + Side-by-Side Track Record */}
+        {/* Hero Deluxe Cha Chaan Teng 扭蛋機 + Craving Scope + Location Lock + Live Pool / Track Record */}
         <GachaponMachine
           lang={lang}
           mode={mode}
           onModeChange={setMode}
-          allRestaurants={restaurants}
+          allRestaurants={allCombinedRestaurants}
           filteredRestaurants={filteredRestaurants}
           filters={filters}
           userLocation={userLocation}
           distanceBySpotId={distanceBySpotId}
+          isScanningNearby={isLocating || isFetchingNearby}
+          within3kmCount={within3kmCount}
           selectedSpot={selectedSpot}
           pulsedIds={pulsedIds}
           history={gachaHistory}
@@ -369,6 +475,8 @@ export function App() {
           lang={lang}
           userLocation={userLocation}
           isLocating={isLocating}
+          isFetchingNearby={isFetchingNearby}
+          nearbyOsmCount={nearbyOsmSpots.length}
           gpsNotice={gpsNotice}
           sortByDistance={filters.sortByDistance}
           onLocateGps={handleLocateGps}
@@ -409,7 +517,7 @@ export function App() {
           filters={filters}
           userLocation={userLocation}
           shownCount={filteredRestaurants.length}
-          totalCount={restaurants.length}
+          totalCount={allCombinedRestaurants.length}
           onChange={setFilters}
           onReset={handleResetFilters}
           onRequestLocation={handleLocateGps}
@@ -423,13 +531,15 @@ export function App() {
               <span>{t.gridTitle}</span>
             </h2>
             <span className="text-xs sm:text-sm font-bold text-[#57534E]">
-              {t.showingCount(filteredRestaurants.length, restaurants.length)}
+              {t.showingCount(filteredRestaurants.length, allCombinedRestaurants.length)}
             </span>
           </div>
 
           {filteredRestaurants.length === 0 ? (
             <div className="cct-card bg-[#FFFBEB] p-8 text-center space-y-3">
-              <p className="text-lg font-black text-[#1E1B18]">{t.gridEmptyTitle}</p>
+              <p className="text-lg font-black text-[#1E1B18]">
+                {isLocating || isFetchingNearby ? t.scanningNearby : t.gridEmptyTitle}
+              </p>
               <p className="text-sm font-medium text-[#57534E]">{t.gridEmptySub}</p>
               <button
                 type="button"

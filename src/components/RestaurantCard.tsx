@@ -5,11 +5,12 @@ import {
   Map as MapIcon,
   MapPin,
   Navigation,
+  Radio,
   ThumbsUp,
 } from 'lucide-react';
 import { DISTRICT_LABELS, GENRE_LABELS, UI_COPY } from '../data/i18n';
 import type { Language, Restaurant, UserLocation } from '../types/food';
-import { formatDistance, formatWalkEstimate } from '../utils/geo';
+import { formatDistance, formatWalkEstimate, getSpotAreaLabel } from '../utils/geo';
 import { getGoogleMapsUrl, getOpenRiceUrl } from '../utils/links';
 import { GenreFoodIcon } from './FoodIcons';
 
@@ -87,11 +88,17 @@ export function RestaurantCard({
           )}
           <span className="inline-flex items-center gap-0.5 bg-[#ECFDF5] border-2 border-[#1E1B18] rounded-md px-1.5 py-0.5">
             <MapPin className="w-3 h-3 text-[#10B981]" />
-            {DISTRICT_LABELS[spot.district][lang]}
+            {getSpotAreaLabel(spot, lang, DISTRICT_LABELS)}
           </span>
           <span className={`border-2 border-[#1E1B18] rounded-md px-1.5 py-0.5 ${genreInfo.bgClass}`}>
             {genreInfo[lang]}
           </span>
+          {spot.isLiveNearby && (
+            <span className="bg-[#DBEAFE] text-[#1D4ED8] border-2 border-[#1E1B18] rounded-md px-1.5 py-0.5 inline-flex items-center gap-0.5">
+              <Radio className="w-3 h-3" />
+              {t.liveNearbyTag}
+            </span>
+          )}
           {spot.isRisingStar && (
             <span
               title={lang === 'zh' ? spot.risingBadgeZh : spot.risingBadgeEn}

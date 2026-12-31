@@ -1,4 +1,4 @@
-import { ArrowUpDown, Crosshair, Loader2, MapPin, Navigation, X } from 'lucide-react';
+import { ArrowUpDown, Crosshair, Loader2, MapPin, Navigation, Radio, X } from 'lucide-react';
 import { UI_COPY } from '../data/i18n';
 import type { Language, UserLocation } from '../types/food';
 import { HK_HUB_PRESETS } from '../utils/geo';
@@ -7,6 +7,8 @@ interface LocationBarProps {
   lang: Language;
   userLocation: UserLocation | null;
   isLocating: boolean;
+  isFetchingNearby: boolean;
+  nearbyOsmCount: number;
   gpsNotice: string | null;
   sortByDistance: boolean;
   onLocateGps: () => void;
@@ -19,6 +21,8 @@ export function LocationBar({
   lang,
   userLocation,
   isLocating,
+  isFetchingNearby,
+  nearbyOsmCount,
   gpsNotice,
   sortByDistance,
   onLocateGps,
@@ -40,14 +44,27 @@ export function LocationBar({
               {t.locationTitle}
             </h2>
             {userLocation ? (
-              <p className="text-xs font-bold text-[#047857] mt-0.5 flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  {userLocation.source === 'gps'
-                    ? t.liveGpsActive
-                    : `${t.presetPinPrefix}${lang === 'zh' ? userLocation.labelZh : userLocation.labelEn}`}
-                </span>
-              </p>
+              <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                <p className="text-xs font-bold text-[#047857] flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {userLocation.source === 'gps'
+                      ? `${t.liveGpsActive}${userLocation.labelZh ? ` (${lang === 'zh' ? userLocation.labelZh : userLocation.labelEn})` : ''}`
+                      : `${t.presetPinPrefix}${lang === 'zh' ? userLocation.labelZh : userLocation.labelEn}`}
+                  </span>
+                </p>
+                {isFetchingNearby ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#1D4ED8] bg-[#DBEAFE] border border-[#1E1B18] rounded-full px-2 py-0.5">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    {t.scanningNearby}
+                  </span>
+                ) : nearbyOsmCount > 0 ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#1D4ED8] bg-[#DBEAFE] border border-[#1E1B18] rounded-full px-2 py-0.5">
+                    <Radio className="w-3 h-3" />
+                    {t.nearbyLoadedMsg(nearbyOsmCount)}
+                  </span>
+                ) : null}
+              </div>
             ) : (
               <p className="text-xs font-semibold text-[#57534E] mt-0.5">{t.presetHint}</p>
             )}
@@ -104,7 +121,6 @@ export function LocationBar({
         </div>
       )}
 
-      {/* Quick HK MTR Hub Start Pin Presets */}
       <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
         <span className="text-[11px] font-black text-[#57534E] mr-1">{t.presetHint}</span>
         {HK_HUB_PRESETS.map((preset) => {

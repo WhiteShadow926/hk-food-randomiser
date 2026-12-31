@@ -71,6 +71,10 @@ export interface Restaurant {
   signatureDishEn: string;
   genre: GenreId;
   district: DistrictId;
+  customAreaZh?: string;
+  customAreaEn?: string;
+  matchedHub?: DistrictId | null;
+  isLiveNearby?: boolean;
   priceTier: PriceTier;
   lat: number;
   lng: number;
