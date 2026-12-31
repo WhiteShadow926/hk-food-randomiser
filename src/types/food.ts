@@ -1,0 +1,43 @@
+export type Language = 'zh' | 'en';
+
+export type PriceTier = '<$50' | '$50-$100' | '$101-$200' | '$201+';
+
+export type GenreId =
+  | 'cha_chaan_teng'
+  | 'dim_sum'
+  | 'siu_mei'
+  | 'noodles'
+  | 'hotpot'
+  | 'japanese'
+  | 'thai'
+  | 'taiwanese'
+  | 'cafe_western'
+  | 'dessert';
+
+export type DistrictId =
+  | 'central_sheung_wan'
+  | 'wan_chai'
+  | 'causeway_bay'
+  | 'tst_jordan'
+  | 'mong_kok'
+  | 'sham_shui_po'
+  | 'kwun_tong'
+  | 'sha_tin';
+
+export interface Restaurant {
+  id: string;
+  nameZh: string;
+  nameEn: string;
+  signatureDishZh: string;
+  signatureDishEn: string;
+  genre: GenreId;
+  district: DistrictId;
+  priceTier: PriceTier;
+  lat: number;
+  lng: number;
+  hasOpenRiceBooking: boolean;
+  isRisingStar: boolean;
+  openRiceUrl: string;
+  vibeTagZh: string;
+  vibeTagEn: string;
+}

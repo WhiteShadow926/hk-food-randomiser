@@ -1,0 +1,65 @@
+# SPEC.md — HK Food Randomiser (`香港食乜好`)
+
+## 1. Overview & Working Title
+- **Working Title:** HK Food Randomiser (`香港食乜好`)
+- **Goal:** A free, 24/7 cloud-hosted web application helping Hong Kong users decide what to eat each day with a lively cartoon UI, one-click food randomiser, location-aware map, and compliant OpenRice integration.
+
+---
+
+## 2. Locked-In Product & Design Decisions (Discovery `1A–5A`)
+
+### Visual Style (`1A` — HK Cha Chaan Teng Pop-Art)
+- Bold dark comic ink outlines (`2–3px` borders) paired with crisp hard offset drop shadows.
+- Tactile chunky buttons and vibrant HK diner palette:
+  - Milk-tea cream surface: `#FFF8E7`
+  - Neon signboard red: `#EF4444`
+  - Mosaic tile jade: `#10B981`
+  - Pineapple-bun / egg-tart yellow: `#FACC15`
+- Playful custom SVG/cartoon HK food illustrations (pineapple bun, siu mai, roast goose, milk tea, cart noodles, hotpot).
+
+### Language & Naming (`2A` — Instant `繁 / EN` Bilingual Toggle)
+- One-tap header toggle switching all UI labels between natural HK Traditional Chinese / Cantonese food terms (`茶餐廳`, `點心`, `燒味`, `車仔麵`, `打邊爐`, `糖水`) and English.
+- Restaurant cards **always** display both Traditional Chinese and English restaurant & signature dish names for easy street-sign recognition.
+
+### Randomiser Mechanic (`3A` — 3-Reel Cartoon Food Slot Switcher + Dual Mode)
+- Rapidly cycling 3-reel cartoon food-icon slot switcher with staggered deceleration and springy landing bounce.
+- **Genre Mode (`揀菜式` / Pick Genre):** Spins a cuisine genre first, then surfaces matching HK spots (with a quick spin to pick a specific spot inside that genre).
+- **Spot/Dish Mode (`直接揀餐廳` / Pick Spot & Dish):** Lands directly on a specific restaurant + signature dish respecting all active filters.
+
+### Starter HK Dataset Scope (`4A` — ~50 Curated Spots, 8 Hubs, 10 Genres)
+- **8 High-Density Foodie & Lunch Hubs:**
+  1. Central / Sheung Wan (`中環 / 上環`)
+  2. Wan Chai (`灣仔`)
+  3. Causeway Bay (`銅鑼灣`)
+  4. Tsim Sha Tsui / Jordan (`尖沙咀 / 佐敦`)
+  5. Mong Kok / Prince Edward (`旺角 / 太子`)
+  6. Sham Shui Po (`深水埗`)
+  7. Kwun Tong (`觀塘`)
+  8. Sha Tin (`沙田`)
+- **10 Core HK Genres:**
+  - Cha Chaan Teng (`茶餐廳`), Dim Sum (`點心`), Siu Mei / Roast Meats (`燒味`), Noodles / Cart Noodles (`粉麵 / 車仔麵`), Hotpot (`火鍋 / 打邊爐`), Japanese / Ramen (`日本菜 / 拉麵`), Thai (`泰國菜`), Taiwanese (`台灣菜`), Cafe / Western (`西式 / Cafe`), Tong Sui / Dessert (`糖水 / 甜品`).
+
+### Smart Filters & Highlights
+- Filter by **District**, **Price Tier** (`<$50`, `$50–$100`, `$101–$200`, `$201+` HKD), **Distance from GPS**, and **OpenRice Online Booking** availability.
+- Highlighted **"Rising Stars" (`人氣急升`)** shelf featuring top-rated spots with strong recent positive momentum.
+
+---
+
+## 3. Locked-In Technical Architecture (`$0/month`, Zero Credit Card, Zero Local Server)
+
+| Layer | Technology | Rationale |
+|---|---|---|
+| **Frontend** | **Vite + React + TypeScript + Tailwind CSS** | Zero-friction client-side Leaflet rendering, smooth 60fps slot animations, zero serverless cold starts/quotas, and avoids `.next` file-lock collisions on Google Drive (`G:\My Drive`). |
+| **Cloud Hosting** | **Vercel Hobby** (`$0/month`, no credit card) | 24/7 static/SPA hosting auto-deployed from GitHub `main`. |
+| **Location & Map** *(Phase 3)* | **Browser Geolocation API** + TypeScript **Haversine** distance + **Leaflet & OpenStreetMap** | 100% free with zero API keys or billing account; paired with one-tap `"Open in Google Maps"` links (`https://www.google.com/maps/search/?api=1&query=...`). |
+| **OpenRice Compliance** | Direct outbound deep links + `hasOpenRiceBooking` flag | **Strict zero-scraping rule:** links straight to OpenRice restaurant and booking pages without ever scraping OpenRice. |
+| **Rising Stars Pipeline** *(Phase 4, `5A`)* | **Supabase Free Tier** + **GitHub Actions** weekly cron | Curated `data/restaurants.seed.json` snapshots + lightweight anonymous *"Tried & Loved Recently"* pulse taps in Supabase (protected via Row-Level Security so anonymous users can read restaurants and submit pulses without mutating restaurant rows). Weekly GitHub Actions job (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` in repo secrets) syncs curated updates and recalculates 7/30-day momentum rankings. |
+
+---
+
+## 4. Phased Delivery Roadmap
+- **Phase 0:** Discovery Interview & checkpoint files (`SPEC.md`, `PROJECT_STATE.md`).
+- **Phase 1 (Top Priority):** Scaffold Vite + React + TS + Tailwind app, build basic Cha Chaan Teng Pop-Art shell with bilingual toggle & starter HK data, set up GitHub repo, and deploy live to Vercel Hobby.
+- **Phase 2:** Full Cha Chaan Teng Pop-Art polish, animated 3-reel food slot randomiser (Genre + Spot/Dish modes), ~50-spot curated HK dataset, and district / price / OpenRice booking filters.
+- **Phase 3:** Browser GPS pinpointing, live Haversine distance sorting, interactive Leaflet + OpenStreetMap map view, and one-tap OpenRice & Google Maps links.
+- **Phase 4:** Supabase Free Tier database + RLS, in-app *"Tried & Loved Recently"* pulse feature, Rising Stars shelf, and weekly GitHub Actions sync/scoring workflow.
