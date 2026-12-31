@@ -43,6 +43,24 @@ export const UI_COPY: Record<
     modeGenreSub: string;
     modeSpot: string;
     modeSpotSub: string;
+    // Location Lock & Track Record
+    lockLocationLabel: string;
+    unlockedAllHk: string;
+    lockedPrefix: string;
+    unlockBtn: string;
+    lockNearby1km: string;
+    lockNearby3km: string;
+    historyTitle: string;
+    historySub: string;
+    clearHistoryBtn: string;
+    historyEmpty: string;
+    historyCountBadge: (n: number) => string;
+    historyGenreTag: string;
+    historySpotTag: string;
+    allExhaustedTitle: string;
+    allExhaustedSub: string;
+    clearAndRefillBtn: string;
+    // Gacha Actions
     spinGenreBtn: string;
     spinSpotBtn: string;
     spinningBtn: string;
@@ -116,23 +134,41 @@ export const UI_COPY: Record<
   zh: {
     brandMain: '小屁孩飯堂',
     brandSub: '香港美食隨機扭蛋機 • HK Food Gachapon',
-    phasePill: 'Phase 4 雲端扭蛋版',
+    phasePill: '豪華雲端扭蛋版',
     marqueeTitle: '小屁孩豪華美食扭蛋機 • RASCAL DELUXE GACHA',
     gachaFreeCoin: 'HK$0 免費任扭',
     gachaCoinSlot: '免入銀仔',
     gachaCrankHint: '撳旋鈕扭蛋！',
-    poolCount: (n) => `機內 ${n} 粒美食扭蛋`,
+    poolCount: (n) => `剩餘 ${n} 粒未扭`,
     modeGenre: '扭菜式蛋',
     modeGenreSub: '先扭今日想食乜菜系',
     modeSpot: '直接扭餐廳',
     modeSpotSub: '跌出餐廳 + 招牌菜',
+    // Location Lock & Track Record
+    lockLocationLabel: '鎖定扭蛋地區',
+    unlockedAllHk: '全港任扭',
+    lockedPrefix: '已鎖定：',
+    unlockBtn: '解鎖',
+    lockNearby1km: '我附近 ≤1km',
+    lockNearby3km: '我附近 ≤3km',
+    historyTitle: '扭蛋紀錄單',
+    historySub: '名單內項目唔會重複抽中',
+    clearHistoryBtn: '清空紀錄',
+    historyEmpty: '仲未扭過蛋！扭出嚟嘅餐廳同菜式會記低喺度，保證唔會重複，隨時可以清空重抽。',
+    historyCountBadge: (n) => `已排除 ${n} 項`,
+    historyGenreTag: '菜式',
+    historySpotTag: '餐廳',
+    allExhaustedTitle: '呢個範圍嘅扭蛋已經俾你扭晒啦！',
+    allExhaustedSub: '撳下面清空右邊紀錄單重新入蛋，或者解鎖其他地區繼續扭！',
+    clearAndRefillBtn: '清空紀錄重新入蛋！',
+    // Gacha Actions
     spinGenreBtn: '扭一粒今日菜式扭蛋！',
     spinSpotBtn: '扭一粒開飯餐廳扭蛋！',
-    spinningBtn: '扭緊旋鈕⋯⋯ 扭蛋滾動中！',
+    spinningBtn: '扭緊旋鈕⋯⋯ 扭蛋狂轉中！',
     rerollBtn: '唔啱心水？再扭一粒！',
-    stageCranking: '咔咔咔！旋鈕轉動中，扭蛋瘋狂洗牌⋯⋯',
-    stageDropping: '咚！神秘美食扭蛋跌咗出嚟啦！',
-    stageCracking: '嘭！扭蛋打開中，今日開飯主角係⋯⋯',
+    stageCranking: '咔咔咔！旋鈕雙圈狂轉，扭蛋龍捲風洗牌中⋯⋯',
+    stageDropping: '咚咚！神秘美食扭蛋跌出嚟震動緊啦！',
+    stageCracking: '嘭！金光爆開！今日開飯主角係⋯⋯',
     genreJackpotLabel: '扭蛋開獎！今日心水菜式',
     pickOneFromGenreBtn: '喺呢類再扭一間餐廳！',
     filterAllInGenreBtn: (n) => `下面睇晒全部 (${n} 間)`,
@@ -198,23 +234,41 @@ export const UI_COPY: Record<
   en: {
     brandMain: '小屁孩飯堂',
     brandSub: 'Little Rascal Canteen • HK Food Gachapon',
-    phasePill: 'Phase 4 Cloud Gacha',
+    phasePill: 'Deluxe Cloud Gacha',
     marqueeTitle: 'RASCAL DELUXE FOOD GACHAPON • 小屁孩扭蛋機',
     gachaFreeCoin: 'HK$0 FREE SPIN',
     gachaCoinSlot: 'NO COIN',
     gachaCrankHint: 'TAP CRANK!',
-    poolCount: (n) => `${n} Capsules Inside`,
+    poolCount: (n) => `${n} Fresh Capsules Left`,
     modeGenre: 'Genre Capsule',
     modeGenreSub: 'Roll a craving first',
     modeSpot: 'Spot Capsule',
     modeSpotSub: 'Instant spot + dish',
+    // Location Lock & Track Record
+    lockLocationLabel: 'Lock Location',
+    unlockedAllHk: 'All HK (Unlocked)',
+    lockedPrefix: 'Locked: ',
+    unlockBtn: 'Unlock',
+    lockNearby1km: 'Nearby ≤1km',
+    lockNearby3km: 'Nearby ≤3km',
+    historyTitle: 'Track Record',
+    historySub: 'Listed items will not repeat',
+    clearHistoryBtn: 'Clear List',
+    historyEmpty: 'No capsules rolled yet! Rolled spots & genres appear here and will never repeat until cleared.',
+    historyCountBadge: (n) => `${n} excluded`,
+    historyGenreTag: 'Genre',
+    historySpotTag: 'Spot',
+    allExhaustedTitle: "You've rolled every capsule in this pool!",
+    allExhaustedSub: 'Clear your Track Record list to refill all capsules, or unlock another HK district!',
+    clearAndRefillBtn: 'Clear List & Refill Machine!',
+    // Gacha Actions
     spinGenreBtn: 'Turn Crank for Genre Capsule!',
     spinSpotBtn: 'Turn Crank for Spot Capsule!',
-    spinningBtn: 'Cranking & Tumbling...',
+    spinningBtn: 'Cranking & Swirling...',
     rerollBtn: 'Roll Another Capsule!',
-    stageCranking: 'Clack-clack! Turning crank & tumbling capsules...',
-    stageDropping: 'Clunk! A mystery food capsule dropped out!',
-    stageCracking: 'POP! Cracking open your HK meal capsule...',
+    stageCranking: 'Clack-clack! Double-turn crank & capsule vortex spinning...',
+    stageDropping: 'Clunk! Mystery food capsule dropped & rattling...',
+    stageCracking: 'POP! Golden burst! Cracking open your HK meal...',
     genreJackpotLabel: "Capsule Popped! Today's Craving",
     pickOneFromGenreBtn: 'Roll 1 Spot From This Genre!',
     filterAllInGenreBtn: (n) => `View All ${n} Below`,

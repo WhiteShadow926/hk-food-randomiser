@@ -1,20 +1,33 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   CalendarCheck,
+  ClipboardList,
   ExternalLink,
   Filter,
   Flame,
+  Lock,
   MapPin,
   Navigation,
   RotateCcw,
   Sparkles,
   Target,
   ThumbsUp,
+  Trash2,
+  Unlock,
   Utensils,
+  X,
 } from 'lucide-react';
-import { ALL_GENRES, DISTRICT_LABELS, GENRE_LABELS, UI_COPY } from '../data/i18n';
+import {
+  ALL_DISTRICTS,
+  ALL_GENRES,
+  DISTRICT_LABELS,
+  GENRE_LABELS,
+  UI_COPY,
+} from '../data/i18n';
 import type {
+  DistrictId,
   FilterState,
+  GachaHistoryItem,
   GenreId,
   Language,
   RandomiserMode,
@@ -36,8 +49,14 @@ interface GachaponMachineProps {
   distanceBySpotId: Record<string, number>;
   selectedSpot: Restaurant | null;
   pulsedIds: Set<string>;
+  history: GachaHistoryItem[];
   onSelectSpot: (spot: Restaurant) => void;
   onPulseSpot: (spot: Restaurant) => void;
+  onAddHistory: (item: GachaHistoryItem) => void;
+  onRemoveHistory: (key: string) => void;
+  onClearHistory: () => void;
+  onChangeFilters: (next: FilterState) => void;
+  onRequestLocation: () => void;
   onApplyGenreFilter: (genre: GenreId) => void;
   onResetFilters: () => void;
 }
@@ -51,53 +70,102 @@ interface DomeCapsule {
   left: string;
   top: string;
   rotate: number;
-  tumbleClass: string;
+  size: 'lg' | 'xl';
+  zIndex: number;
+  vortexClass: string;
   delayMs: number;
 }
 
-const DOME_CAPSULES: DomeCapsule[] = [
-  { id: 1, genre: 'cha_chaan_teng', shellColor: '#EF4444', left: '8%', top: '56%', rotate: -14, tumbleClass: 'animate-capsule-tumble-a', delayMs: 0 },
-  { id: 2, genre: 'dim_sum', shellColor: '#FACC15', left: '24%', top: '62%', rotate: 12, tumbleClass: 'animate-capsule-tumble-b', delayMs: 60 },
-  { id: 3, genre: 'siu_mei', shellColor: '#10B981', left: '42%', top: '60%', rotate: -8, tumbleClass: 'animate-capsule-tumble-c', delayMs: 110 },
-  { id: 4, genre: 'noodles', shellColor: '#60A5FA', left: '60%', top: '63%', rotate: 16, tumbleClass: 'animate-capsule-tumble-a', delayMs: 40 },
-  { id: 5, genre: 'hotpot', shellColor: '#F472B6', left: '77%', top: '56%', rotate: -12, tumbleClass: 'animate-capsule-tumble-b', delayMs: 90 },
-  { id: 6, genre: 'japanese', shellColor: '#A78BFA', left: '15%', top: '34%', rotate: 18, tumbleClass: 'animate-capsule-tumble-c', delayMs: 70 },
-  { id: 7, genre: 'thai', shellColor: '#FB923C', left: '34%', top: '36%', rotate: -15, tumbleClass: 'animate-capsule-tumble-a', delayMs: 130 },
-  { id: 8, genre: 'taiwanese', shellColor: '#34D399', left: '53%', top: '35%', rotate: 9, tumbleClass: 'animate-capsule-tumble-b', delayMs: 25 },
-  { id: 9, genre: 'cafe_western', shellColor: '#FACC15', left: '71%', top: '34%', rotate: -18, tumbleClass: 'animate-capsule-tumble-c', delayMs: 85 },
-  { id: 10, genre: 'dessert', shellColor: '#EF4444', left: '26%', top: '14%', rotate: -6, tumbleClass: 'animate-capsule-tumble-b', delayMs: 50 },
-  { id: 11, genre: 'cha_chaan_teng', shellColor: '#38BDF8', left: '47%', top: '12%', rotate: 14, tumbleClass: 'animate-capsule-tumble-a', delayMs: 105 },
-  { id: 12, genre: 'dim_sum', shellColor: '#F472B6', left: '65%', top: '15%', rotate: -10, tumbleClass: 'animate-capsule-tumble-c', delayMs: 15 },
+// 22 large overlapping capsules packed edge-to-edge filling the entire glass dome
+const PACKED_DOME_CAPSULES: DomeCapsule[] = [
+  // Back layer (fills upper & mid gaps tightly)
+  { id: 1, genre: 'cha_chaan_teng', shellColor: '#FACC15', left: '-2%', top: '2%', rotate: -18, size: 'lg', zIndex: 10, vortexClass: 'animate-vortex-1', delayMs: 0 },
+  { id: 2, genre: 'dim_sum', shellColor: '#EF4444', left: '16%', top: '-2%', rotate: 14, size: 'xl', zIndex: 10, vortexClass: 'animate-vortex-2', delayMs: 45 },
+  { id: 3, genre: 'siu_mei', shellColor: '#10B981', left: '36%', top: '-1%', rotate: -10, size: 'xl', zIndex: 10, vortexClass: 'animate-vortex-3', delayMs: 90 },
+  { id: 4, genre: 'japanese', shellColor: '#60A5FA', left: '56%', top: '-2%', rotate: 18, size: 'xl', zIndex: 10, vortexClass: 'animate-vortex-4', delayMs: 30 },
+  { id: 5, genre: 'dessert', shellColor: '#F472B6', left: '75%', top: '1%', rotate: -14, size: 'lg', zIndex: 10, vortexClass: 'animate-vortex-1', delayMs: 75 },
+  { id: 6, genre: 'taiwanese', shellColor: '#A78BFA', left: '84%', top: '18%', rotate: 22, size: 'lg', zIndex: 10, vortexClass: 'animate-vortex-2', delayMs: 110 },
+  { id: 7, genre: 'thai', shellColor: '#34D399', left: '-4%', top: '24%', rotate: 12, size: 'lg', zIndex: 10, vortexClass: 'animate-vortex-3', delayMs: 55 },
+  // Mid packed layer
+  { id: 8, genre: 'noodles', shellColor: '#FB923C', left: '7%', top: '22%', rotate: -15, size: 'xl', zIndex: 14, vortexClass: 'animate-vortex-4', delayMs: 20 },
+  { id: 9, genre: 'hotpot', shellColor: '#EF4444', left: '26%', top: '20%', rotate: 16, size: 'xl', zIndex: 14, vortexClass: 'animate-vortex-1', delayMs: 85 },
+  { id: 10, genre: 'cafe_western', shellColor: '#38BDF8', left: '46%', top: '21%', rotate: -12, size: 'xl', zIndex: 14, vortexClass: 'animate-vortex-2', delayMs: 40 },
+  { id: 11, genre: 'cha_chaan_teng', shellColor: '#FACC15', left: '65%', top: '22%', rotate: 19, size: 'xl', zIndex: 14, vortexClass: 'animate-vortex-3', delayMs: 100 },
+  // Lower-mid dense layer
+  { id: 12, genre: 'dim_sum', shellColor: '#F472B6', left: '-2%', top: '47%', rotate: -8, size: 'xl', zIndex: 18, vortexClass: 'animate-vortex-2', delayMs: 65 },
+  { id: 13, genre: 'thai', shellColor: '#10B981', left: '16%', top: '45%', rotate: 15, size: 'xl', zIndex: 18, vortexClass: 'animate-vortex-4', delayMs: 15 },
+  { id: 14, genre: 'japanese', shellColor: '#60A5FA', left: '35%', top: '44%', rotate: -16, size: 'xl', zIndex: 18, vortexClass: 'animate-vortex-1', delayMs: 95 },
+  { id: 15, genre: 'taiwanese', shellColor: '#A78BFA', left: '54%', top: '45%', rotate: 11, size: 'xl', zIndex: 18, vortexClass: 'animate-vortex-3', delayMs: 50 },
+  { id: 16, genre: 'siu_mei', shellColor: '#FB923C', left: '74%', top: '44%', rotate: -19, size: 'xl', zIndex: 18, vortexClass: 'animate-vortex-2', delayMs: 120 },
+  // Foreground floor layer (packed tight along the bottom glass rim)
+  { id: 17, genre: 'hotpot', shellColor: '#EF4444', left: '2%', top: '69%', rotate: 10, size: 'xl', zIndex: 22, vortexClass: 'animate-vortex-3', delayMs: 35 },
+  { id: 18, genre: 'cha_chaan_teng', shellColor: '#FACC15', left: '19%', top: '71%', rotate: -12, size: 'xl', zIndex: 22, vortexClass: 'animate-vortex-1', delayMs: 70 },
+  { id: 19, genre: 'noodles', shellColor: '#34D399', left: '37%', top: '69%', rotate: 14, size: 'xl', zIndex: 22, vortexClass: 'animate-vortex-4', delayMs: 10 },
+  { id: 20, genre: 'dessert', shellColor: '#F472B6', left: '55%', top: '70%', rotate: -15, size: 'xl', zIndex: 22, vortexClass: 'animate-vortex-2', delayMs: 80 },
+  { id: 21, genre: 'cafe_western', shellColor: '#38BDF8', left: '72%', top: '68%', rotate: 13, size: 'xl', zIndex: 22, vortexClass: 'animate-vortex-1', delayMs: 60 },
+  { id: 22, genre: 'dim_sum', shellColor: '#FACC15', left: '84%', top: '60%', rotate: -20, size: 'lg', zIndex: 20, vortexClass: 'animate-vortex-4', delayMs: 105 },
+];
+
+const CONFETTI_SPECS = [
+  { color: '#FACC15', tx: '-58px', ty: '-52px', size: 12, delay: '0ms' },
+  { color: '#EF4444', tx: '60px', ty: '-48px', size: 11, delay: '30ms' },
+  { color: '#10B981', tx: '-68px', ty: '8px', size: 10, delay: '50ms' },
+  { color: '#60A5FA', tx: '68px', ty: '12px', size: 12, delay: '20ms' },
+  { color: '#F472B6', tx: '-42px', ty: '52px', size: 10, delay: '60ms' },
+  { color: '#A78BFA', tx: '48px', ty: '48px', size: 11, delay: '40ms' },
+  { color: '#FB923C', tx: '0px', ty: '-68px', size: 12, delay: '10ms' },
+  { color: '#FACC15', tx: '0px', ty: '64px', size: 10, delay: '70ms' },
 ];
 
 function TwoToneCapsule({
   genre,
   shellColor,
-  size = 'sm',
+  size = 'lg',
 }: {
   genre: GenreId;
   shellColor: string;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
 }) {
-  const dim = size === 'md' ? 'w-14 h-14' : 'w-11 h-11 sm:w-12 sm:h-12';
-  const iconDim = size === 'md' ? 'w-7 h-7' : 'w-5 h-5 sm:w-6 sm:h-6';
+  const dim =
+    size === 'xl'
+      ? 'w-16 h-16 sm:w-[68px] sm:h-[68px]'
+      : size === 'lg'
+        ? 'w-14 h-14 sm:w-16 sm:h-16'
+        : size === 'md'
+          ? 'w-14 h-14'
+          : 'w-11 h-11';
+  const iconDim =
+    size === 'xl'
+      ? 'w-8 h-8 sm:w-9 sm:h-9'
+      : size === 'lg'
+        ? 'w-7 h-7 sm:w-8 sm:h-8'
+        : size === 'md'
+          ? 'w-7 h-7'
+          : 'w-5 h-5';
 
   return (
     <div
-      className={`${dim} rounded-full border-[2.5px] border-[#1E1B18] shadow-[2px_2px_0px_#1E1B18] overflow-hidden relative flex flex-col select-none`}
+      className={`${dim} rounded-full border-[3px] border-[#1E1B18] shadow-[2.5px_2.5px_0px_#1E1B18] overflow-hidden relative flex flex-col select-none bg-white`}
     >
-      {/* Translucent top dome showing mini HK food icon */}
-      <div className="h-1/2 w-full bg-white/95 flex items-end justify-center relative overflow-hidden">
-        <div className="translate-y-1.5">
+      {/* Translucent glossy top dome showing vivid HK food icon */}
+      <div className="h-1/2 w-full bg-gradient-to-b from-white via-[#FFFDF7] to-[#FEF3C7]/45 flex items-end justify-center relative overflow-hidden">
+        <div className="translate-y-2">
           <GenreFoodIcon genre={genre} className={iconDim} />
         </div>
-        <span className="absolute top-1 left-2 w-2.5 h-1.5 rounded-full bg-white opacity-90 -rotate-25" />
+        {/* Specular dome reflection */}
+        <span className="absolute top-1.5 left-2.5 w-4 h-2 rounded-full bg-white opacity-95 -rotate-25" />
       </div>
-      {/* Center capsule seam */}
-      <div className="h-[2.5px] w-full bg-[#1E1B18] shrink-0" />
-      {/* Glossy pop-art colored lower shell */}
-      <div className="flex-1 w-full relative" style={{ backgroundColor: shellColor }}>
-        <span className="absolute bottom-1 right-2 w-2 h-1 rounded-full bg-white/45" />
+      {/* Center metallic seam belt + capsule clasp button */}
+      <div className="h-[3px] w-full bg-[#1E1B18] shrink-0 relative flex items-center justify-center">
+        <span className="w-2.5 h-2.5 rounded-full bg-[#FFFBEB] border-[2px] border-[#1E1B18] z-10" />
+      </div>
+      {/* Rich glossy lower hemisphere */}
+      <div
+        className="flex-1 w-full relative overflow-hidden"
+        style={{ backgroundColor: shellColor }}
+      >
+        <span className="absolute inset-x-0 bottom-0 h-2.5 bg-black/15" />
+        <span className="absolute bottom-1.5 right-2.5 w-3 h-1.5 rounded-full bg-white/50 -rotate-12" />
       </div>
     </div>
   );
@@ -114,14 +182,38 @@ export function GachaponMachine({
   distanceBySpotId,
   selectedSpot,
   pulsedIds,
+  history,
   onSelectSpot,
   onPulseSpot,
+  onAddHistory,
+  onRemoveHistory,
+  onClearHistory,
+  onChangeFilters,
+  onRequestLocation,
   onApplyGenreFilter,
   onResetFilters,
 }: GachaponMachineProps) {
   const t = UI_COPY[lang];
 
-  const genreModeRestaurants = useMemo(() => {
+  // Strict no-repeat sets derived from Track Record list
+  const excludedSpotIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const h of history) {
+      if (h.kind === 'spot' && h.spotId) set.add(h.spotId);
+    }
+    return set;
+  }, [history]);
+
+  const excludedGenreIds = useMemo(() => {
+    const set = new Set<GenreId>();
+    for (const h of history) {
+      if (h.kind === 'genre') set.add(h.genreId);
+    }
+    return set;
+  }, [history]);
+
+  // All spots matching current filters in Genre Mode (ignoring active genre filter)
+  const genreModeAllMatching = useMemo(() => {
     return allRestaurants.filter((spot) => {
       if (filters.district !== 'all' && spot.district !== filters.district) return false;
       if (filters.priceTier !== 'all' && spot.priceTier !== filters.priceTier) return false;
@@ -144,13 +236,26 @@ export function GachaponMachine({
     distanceBySpotId,
   ]);
 
+  // Remaining un-drawn restaurants in Genre Mode (excluding Track Record spots)
+  const genreModeAvailableSpots = useMemo(
+    () => genreModeAllMatching.filter((spot) => !excludedSpotIds.has(spot.id)),
+    [genreModeAllMatching, excludedSpotIds]
+  );
+
+  // Eligible genres: must have un-drawn spots AND not itself be on the Track Record list
   const eligibleGenres = useMemo(() => {
-    const set = new Set<GenreId>();
-    for (const spot of genreModeRestaurants) {
-      set.add(spot.genre);
+    const withSpots = new Set<GenreId>();
+    for (const spot of genreModeAvailableSpots) {
+      withSpots.add(spot.genre);
     }
-    return ALL_GENRES.filter((g) => set.has(g));
-  }, [genreModeRestaurants]);
+    return ALL_GENRES.filter((g) => withSpots.has(g) && !excludedGenreIds.has(g));
+  }, [genreModeAvailableSpots, excludedGenreIds]);
+
+  // Remaining un-drawn restaurants in Spot Mode (excluding Track Record spots)
+  const availableSpotPool = useMemo(
+    () => filteredRestaurants.filter((spot) => !excludedSpotIds.has(spot.id)),
+    [filteredRestaurants, excludedSpotIds]
+  );
 
   const [stage, setStage] = useState<GachaStage>('idle');
   const [crankRotation, setCrankRotation] = useState(0);
@@ -178,90 +283,158 @@ export function GachaponMachine({
     onModeChange(nextMode);
   };
 
-  const activePoolCount = mode === 'genre' ? genreModeRestaurants.length : filteredRestaurants.length;
+  const totalFilterMatching =
+    mode === 'genre' ? genreModeAllMatching.length : filteredRestaurants.length;
+  const activePoolCount = mode === 'genre' ? eligibleGenres.length : availableSpotPool.length;
+  const isExhaustedByHistory = totalFilterMatching > 0 && activePoolCount === 0;
 
-  const winningGenreSpots = useMemo(() => {
+  const winningGenreAvailableSpots = useMemo(() => {
     if (!winningGenre) return [];
-    const list = genreModeRestaurants.filter((s) => s.genre === winningGenre);
+    const list = genreModeAvailableSpots.filter((s) => s.genre === winningGenre);
     if (userLocation && filters.sortByDistance) {
       return [...list].sort(
         (a, b) => (distanceBySpotId[a.id] ?? 9999) - (distanceBySpotId[b.id] ?? 9999)
       );
     }
     return list;
-  }, [winningGenre, genreModeRestaurants, userLocation, filters.sortByDistance, distanceBySpotId]);
+  }, [winningGenre, genreModeAvailableSpots, userLocation, filters.sortByDistance, distanceBySpotId]);
+
+  // Location Lock Helpers
+  const isLocationLocked = filters.district !== 'all' || filters.maxDistanceKm !== 'all';
+
+  const lockedLocationLabel = useMemo(() => {
+    const parts: string[] = [];
+    if (filters.district !== 'all') {
+      parts.push(DISTRICT_LABELS[filters.district][lang]);
+    }
+    if (filters.maxDistanceKm !== 'all') {
+      parts.push(
+        filters.maxDistanceKm === 1
+          ? t.lockNearby1km
+          : filters.maxDistanceKm === 3
+            ? t.lockNearby3km
+            : `≤${filters.maxDistanceKm}km`
+      );
+    }
+    return parts.join(' • ');
+  }, [filters.district, filters.maxDistanceKm, lang, t]);
+
+  const handleLockDistrict = (district: DistrictId | 'all') => {
+    onChangeFilters({
+      ...filters,
+      district,
+      maxDistanceKm: district === 'all' ? 'all' : filters.maxDistanceKm,
+    });
+  };
+
+  const handleLockNearby = (km: 1 | 3) => {
+    if (!userLocation) {
+      onRequestLocation();
+    }
+    const togglingOff = filters.maxDistanceKm === km;
+    onChangeFilters({
+      ...filters,
+      district: 'all',
+      maxDistanceKm: togglingOff ? 'all' : km,
+    });
+  };
+
+  const handleUnlockLocation = () => {
+    onChangeFilters({
+      ...filters,
+      district: 'all',
+      maxDistanceKm: 'all',
+    });
+  };
 
   const handleTurnCrank = () => {
     if (isAnimating || activePoolCount === 0) return;
 
     clearAllTimers();
     setRollNonce((n) => n + 1);
-    setCrankRotation((deg) => deg + 540);
+    setCrankRotation((deg) => deg + 720);
     setStage('cranking');
 
     if (mode === 'genre') {
-      if (eligibleGenres.length === 0) {
-        setStage('idle');
-        return;
-      }
-      let targetGenre = eligibleGenres[Math.floor(Math.random() * eligibleGenres.length)];
-      if (eligibleGenres.length > 1 && targetGenre === winningGenre) {
-        const others = eligibleGenres.filter((g) => g !== winningGenre);
-        targetGenre = others[Math.floor(Math.random() * others.length)];
-      }
+      const targetGenre = eligibleGenres[Math.floor(Math.random() * eligibleGenres.length)];
 
       const t1 = window.setTimeout(() => {
         setActiveCapsuleGenre(targetGenre);
         setStage('dropping');
-      }, 550);
+      }, 660);
 
       const t2 = window.setTimeout(() => {
         setStage('cracking');
-      }, 980);
+      }, 1180);
 
       const t3 = window.setTimeout(() => {
         setWinningGenre(targetGenre);
         setStage('revealed');
-      }, 1420);
+        onAddHistory({
+          key: `genre-${targetGenre}-${Date.now()}`,
+          kind: 'genre',
+          genreId: targetGenre,
+          titleZh: GENRE_LABELS[targetGenre].zh,
+          titleEn: GENRE_LABELS[targetGenre].en,
+          subtitleZh: isLocationLocked ? `${t.lockedPrefix}${lockedLocationLabel}` : t.unlockedAllHk,
+          subtitleEn: isLocationLocked ? `${t.lockedPrefix}${lockedLocationLabel}` : t.unlockedAllHk,
+          createdAt: Date.now(),
+        });
+      }, 1720);
 
       timersRef.current.push(t1, t2, t3);
       return;
     }
 
-    // Spot & Dish Capsule Mode
-    let targetSpot = filteredRestaurants[Math.floor(Math.random() * filteredRestaurants.length)];
-    if (filteredRestaurants.length > 1 && selectedSpot && targetSpot.id === selectedSpot.id) {
-      const others = filteredRestaurants.filter((s) => s.id !== selectedSpot.id);
-      targetSpot = others[Math.floor(Math.random() * others.length)];
-    }
+    // Spot & Dish Capsule Mode (guaranteed never to pick anything already in Track Record)
+    const targetSpot = availableSpotPool[Math.floor(Math.random() * availableSpotPool.length)];
 
     const t1 = window.setTimeout(() => {
       setActiveCapsuleGenre(targetSpot.genre);
       setStage('dropping');
-    }, 550);
+    }, 660);
 
     const t2 = window.setTimeout(() => {
       setStage('cracking');
-    }, 980);
+    }, 1180);
 
     const t3 = window.setTimeout(() => {
       onSelectSpot(targetSpot);
       setStage('revealed');
-    }, 1420);
+      onAddHistory({
+        key: `spot-${targetSpot.id}-${Date.now()}`,
+        kind: 'spot',
+        spotId: targetSpot.id,
+        genreId: targetSpot.genre,
+        titleZh: targetSpot.nameZh,
+        titleEn: targetSpot.nameEn,
+        subtitleZh: `${DISTRICT_LABELS[targetSpot.district].zh} • ${targetSpot.priceTier}`,
+        subtitleEn: `${DISTRICT_LABELS[targetSpot.district].en} • ${targetSpot.priceTier}`,
+        createdAt: Date.now(),
+      });
+    }, 1720);
 
     timersRef.current.push(t1, t2, t3);
   };
 
   const handlePickOneFromWinningGenre = () => {
-    if (winningGenreSpots.length === 0) return;
-    let pick = winningGenreSpots[Math.floor(Math.random() * winningGenreSpots.length)];
-    if (winningGenreSpots.length > 1 && selectedSpot && pick.id === selectedSpot.id) {
-      const others = winningGenreSpots.filter((s) => s.id !== selectedSpot.id);
-      pick = others[Math.floor(Math.random() * others.length)];
-    }
+    if (winningGenreAvailableSpots.length === 0) return;
+    const pick =
+      winningGenreAvailableSpots[Math.floor(Math.random() * winningGenreAvailableSpots.length)];
     setActiveCapsuleGenre(pick.genre);
     onSelectSpot(pick);
     setStage('revealed');
+    onAddHistory({
+      key: `spot-${pick.id}-${Date.now()}`,
+      kind: 'spot',
+      spotId: pick.id,
+      genreId: pick.genre,
+      titleZh: pick.nameZh,
+      titleEn: pick.nameEn,
+      subtitleZh: `${DISTRICT_LABELS[pick.district].zh} • ${pick.priceTier}`,
+      subtitleEn: `${DISTRICT_LABELS[pick.district].en} • ${pick.priceTier}`,
+      createdAt: Date.now(),
+    });
   };
 
   const handleViewAllInGenre = () => {
@@ -269,6 +442,22 @@ export function GachaponMachine({
     onApplyGenreFilter(winningGenre);
     const el = document.getElementById('spots-grid');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleHistoryItemClick = (item: GachaHistoryItem) => {
+    if (item.kind === 'spot' && item.spotId) {
+      const found = allRestaurants.find((r) => r.id === item.spotId);
+      if (found) {
+        setActiveCapsuleGenre(found.genre);
+        onSelectSpot(found);
+        setStage('revealed');
+      }
+    } else if (item.kind === 'genre') {
+      setWinningGenre(item.genreId);
+      setActiveCapsuleGenre(item.genreId);
+      onModeChange('genre');
+      setStage('revealed');
+    }
   };
 
   const showSpotTicket =
@@ -294,12 +483,12 @@ export function GachaponMachine({
             />
             <span
               className={`w-3 h-3 rounded-full bg-[#10B981] border-2 border-[#1E1B18] ${
-                isAnimating ? 'animate-bulb-blink [animation-delay:120ms]' : ''
+                isAnimating ? 'animate-bulb-blink [animation-delay:110ms]' : ''
               }`}
             />
             <span
               className={`w-3 h-3 rounded-full bg-white border-2 border-[#1E1B18] ${
-                isAnimating ? 'animate-bulb-blink [animation-delay:240ms]' : ''
+                isAnimating ? 'animate-bulb-blink [animation-delay:220ms]' : ''
               }`}
             />
           </div>
@@ -309,117 +498,259 @@ export function GachaponMachine({
           </span>
         </div>
 
-        <span className="cct-badge bg-[#FACC15] text-[#1E1B18] text-xs font-black px-2.5 py-0.5 rounded-full">
-          {t.poolCount(activePoolCount)}
-        </span>
+        <div className="flex items-center gap-2 flex-wrap">
+          {isLocationLocked && (
+            <button
+              type="button"
+              onClick={handleUnlockLocation}
+              className="cct-badge bg-[#10B981] hover:bg-[#059669] text-white text-xs font-black px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 cursor-pointer"
+              title={t.unlockBtn}
+            >
+              <Lock className="w-3 h-3" />
+              <span>
+                {t.lockedPrefix}
+                {lockedLocationLabel}
+              </span>
+              <X className="w-3 h-3 ml-0.5" />
+            </button>
+          )}
+          <span className="cct-badge bg-[#FACC15] text-[#1E1B18] text-xs font-black px-2.5 py-0.5 rounded-full">
+            {t.poolCount(activePoolCount)}
+          </span>
+        </div>
       </div>
 
-      <div className="p-4 sm:p-6 lg:p-7 space-y-6">
-        {/* Dual Mode Switcher */}
-        <div className="grid grid-cols-2 gap-3 max-w-xl mx-auto">
-          <button
-            type="button"
-            onClick={() => handleModeSwitch('genre')}
-            className={`cct-btn px-3 sm:px-4 py-3 text-left flex items-center gap-2.5 ${
-              mode === 'genre'
-                ? 'bg-[#FACC15] text-[#1E1B18]'
-                : 'bg-white text-[#57534E] hover:bg-[#FFF8E7]'
-            }`}
-          >
-            <span className="w-9 h-9 rounded-xl bg-white border-2 border-[#1E1B18] flex items-center justify-center shrink-0">
-              <PineappleBunIcon className="w-7 h-7" />
-            </span>
-            <div className="min-w-0">
-              <p className="font-black text-sm sm:text-base leading-tight truncate">{t.modeGenre}</p>
-              <p className="text-[11px] font-bold opacity-80 truncate">{t.modeGenreSub}</p>
-            </div>
-          </button>
+      <div className="p-4 sm:p-5 lg:p-6 space-y-5">
+        {/* Top Controls Row: Dual Mode Switcher + Inline Location Lock Bar */}
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3 max-w-xl mx-auto">
+            <button
+              type="button"
+              onClick={() => handleModeSwitch('genre')}
+              className={`cct-btn px-3 sm:px-4 py-2.5 text-left flex items-center gap-2.5 ${
+                mode === 'genre'
+                  ? 'bg-[#FACC15] text-[#1E1B18]'
+                  : 'bg-white text-[#57534E] hover:bg-[#FFF8E7]'
+              }`}
+            >
+              <span className="w-9 h-9 rounded-xl bg-white border-2 border-[#1E1B18] flex items-center justify-center shrink-0">
+                <PineappleBunIcon className="w-7 h-7" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-black text-sm sm:text-base leading-tight truncate">
+                  {t.modeGenre}
+                </p>
+                <p className="text-[11px] font-bold opacity-80 truncate">{t.modeGenreSub}</p>
+              </div>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handleModeSwitch('spot')}
-            className={`cct-btn px-3 sm:px-4 py-3 text-left flex items-center gap-2.5 ${
-              mode === 'spot'
-                ? 'bg-[#10B981] text-white'
-                : 'bg-white text-[#57534E] hover:bg-[#FFF8E7]'
-            }`}
-          >
-            <span className="w-9 h-9 rounded-xl bg-white border-2 border-[#1E1B18] flex items-center justify-center shrink-0">
-              <MilkTeaIcon className="w-7 h-7" />
-            </span>
-            <div className="min-w-0">
-              <p className="font-black text-sm sm:text-base leading-tight truncate">{t.modeSpot}</p>
-              <p className="text-[11px] font-bold opacity-90 truncate">{t.modeSpotSub}</p>
+            <button
+              type="button"
+              onClick={() => handleModeSwitch('spot')}
+              className={`cct-btn px-3 sm:px-4 py-2.5 text-left flex items-center gap-2.5 ${
+                mode === 'spot'
+                  ? 'bg-[#10B981] text-white'
+                  : 'bg-white text-[#57534E] hover:bg-[#FFF8E7]'
+              }`}
+            >
+              <span className="w-9 h-9 rounded-xl bg-white border-2 border-[#1E1B18] flex items-center justify-center shrink-0">
+                <MilkTeaIcon className="w-7 h-7" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-black text-sm sm:text-base leading-tight truncate">
+                  {t.modeSpot}
+                </p>
+                <p className="text-[11px] font-bold opacity-90 truncate">{t.modeSpotSub}</p>
+              </div>
+            </button>
+          </div>
+
+          {/* Dedicated Randomiser Location Lock Strip */}
+          <div className="rounded-2xl bg-white border-[2.5px] border-[#1E1B18] shadow-[3px_3px_0px_#1E1B18] px-3.5 py-2.5 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-black text-[#1E1B18] inline-flex items-center gap-1.5">
+                {isLocationLocked ? (
+                  <Lock className="w-3.5 h-3.5 text-[#EF4444]" />
+                ) : (
+                  <Unlock className="w-3.5 h-3.5 text-[#10B981]" />
+                )}
+                <span>{t.lockLocationLabel}</span>
+              </span>
+              {isLocationLocked && (
+                <button
+                  type="button"
+                  onClick={handleUnlockLocation}
+                  className="text-[11px] font-black text-[#EF4444] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Unlock className="w-3 h-3" />
+                  <span>{t.unlockBtn}</span>
+                </button>
+              )}
             </div>
-          </button>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={handleUnlockLocation}
+                className={`cct-pill px-2.5 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1 ${
+                  !isLocationLocked
+                    ? 'bg-[#1E1B18] text-[#FACC15]'
+                    : 'bg-[#FFF8E7] text-[#1E1B18] hover:bg-[#FEF3C7]'
+                }`}
+              >
+                <Unlock className="w-3 h-3" />
+                <span>{t.unlockedAllHk}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleLockNearby(1)}
+                className={`cct-pill px-2.5 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1 ${
+                  filters.maxDistanceKm === 1
+                    ? 'bg-[#EF4444] text-white'
+                    : 'bg-[#ECFDF5] text-[#065F46] hover:bg-[#D1FAE5]'
+                }`}
+              >
+                <Navigation className="w-3 h-3" />
+                <span>{t.lockNearby1km}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleLockNearby(3)}
+                className={`cct-pill px-2.5 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1 ${
+                  filters.maxDistanceKm === 3
+                    ? 'bg-[#EF4444] text-white'
+                    : 'bg-[#ECFDF5] text-[#065F46] hover:bg-[#D1FAE5]'
+                }`}
+              >
+                <Navigation className="w-3 h-3" />
+                <span>{t.lockNearby3km}</span>
+              </button>
+
+              {ALL_DISTRICTS.map((d) => {
+                const locked = filters.district === d;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => handleLockDistrict(locked ? 'all' : d)}
+                    className={`cct-pill px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 ${
+                      locked
+                        ? 'bg-[#10B981] text-white'
+                        : 'bg-white text-[#1E1B18] hover:bg-[#ECFDF5]'
+                    }`}
+                  >
+                    {locked && <Lock className="w-2.5 h-2.5" />}
+                    <span>{DISTRICT_LABELS[d][lang]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
-        {/* Main 2-Column Layout: Deluxe 扭蛋機 Cabinet + Opened Capsule Ticket */}
-        <div className="grid lg:grid-cols-[1.08fr_1fr] gap-6 items-stretch">
-          {/* LEFT: Deluxe Cartoon 扭蛋機 Cabinet */}
+        {/* Main 3-Column Hero: [1. Deluxe 扭蛋機 Cabinet | 2. Opening Stage & Ticket | 3. Track Record Beside It] */}
+        <div className="grid lg:grid-cols-[1.08fr_1.02fr_0.88fr] gap-5 items-stretch">
+          {/* COLUMN 1: Deluxe Packed Cha Chaan Teng 扭蛋機 Cabinet */}
           <div className="flex flex-col items-center justify-between gap-4">
             <div
-              className={`w-full max-w-md mx-auto select-none ${
+              className={`w-full max-w-[390px] mx-auto select-none ${
                 stage === 'cranking' ? 'animate-gacha-shake' : ''
               }`}
             >
+              {/* Golden Star Finial Crown Knob */}
+              <div className="flex justify-center -mb-1.5 relative z-10">
+                <div className="w-10 h-5 rounded-t-full bg-[#FACC15] border-[3px] border-b-0 border-[#1E1B18] flex items-center justify-center">
+                  <span className="w-2 h-2 rounded-full bg-white border border-[#1E1B18]" />
+                </div>
+              </div>
+
               {/* 1. Arched Diner Top Cap */}
-              <div className="mx-3 bg-[#EF4444] border-[3.5px] border-b-0 border-[#1E1B18] rounded-t-[2rem] px-4 py-2.5 flex items-center justify-between shadow-[4px_0px_0px_#1E1B18]">
+              <div className="mx-3 bg-[#EF4444] border-[3.5px] border-b-0 border-[#1E1B18] rounded-t-[2.25rem] px-4 py-2.5 flex items-center justify-between shadow-[4px_0px_0px_#1E1B18]">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-full bg-[#FACC15] border-2 border-[#1E1B18]" />
+                  <span
+                    className={`w-3 h-3 rounded-full bg-[#FACC15] border-2 border-[#1E1B18] ${
+                      isAnimating ? 'animate-bulb-blink' : ''
+                    }`}
+                  />
                   <span className="text-xs font-black text-white tracking-wider">
-                    小屁孩扭蛋機
+                    小屁孩豪華扭蛋機
                   </span>
                 </div>
-                <span className="bg-[#FACC15] text-[#1E1B18] border-2 border-[#1E1B18] rounded-full px-2.5 py-0.5 text-[11px] font-black shadow-[1.5px_1.5px_0px_#1E1B18]">
+                <span className="bg-[#FACC15] text-[#1E1B18] border-2 border-[#1E1B18] rounded-full px-2.5 py-0.5 text-[10px] font-black shadow-[1.5px_1.5px_0px_#1E1B18]">
                   {t.gachaFreeCoin}
                 </span>
               </div>
 
-              {/* 2. Panoramic Glass Capsule Dome */}
-              <div className="gacha-dome-glass rounded-[1.75rem] h-52 sm:h-56 relative overflow-hidden">
-                {/* Subtle Cha Chaan Teng tile band at bottom of dome */}
-                <div className="absolute inset-x-0 bottom-0 h-5 bg-[#10B981]/20 border-t-2 border-dashed border-[#1E1B18]/20" />
-
-                {/* 12 Tumbling Two-Tone Cartoon Capsules */}
-                {DOME_CAPSULES.map((cap) => (
+              {/* 2. Stuffed-Full Panoramic Glass Capsule Globe (22 Large Overlapping Capsules!) */}
+              <div className="gacha-dome-glass rounded-[1.85rem] h-60 sm:h-64 relative overflow-hidden">
+                {/* 22 Large Packed Two-Tone Cartoon Capsules filling floor-to-ceiling */}
+                {PACKED_DOME_CAPSULES.map((cap) => (
                   <div
                     key={cap.id}
                     style={{
                       left: cap.left,
                       top: cap.top,
+                      zIndex: cap.zIndex,
                       animationDelay: `${cap.delayMs}ms`,
                     }}
                     className={`absolute ${
-                      stage === 'cranking' ? cap.tumbleClass : 'animate-capsule-float'
+                      stage === 'cranking' ? cap.vortexClass : 'animate-capsule-float'
                     }`}
                   >
                     <div style={{ transform: `rotate(${cap.rotate}deg)` }}>
-                      <TwoToneCapsule genre={cap.genre} shellColor={cap.shellColor} />
+                      <TwoToneCapsule
+                        genre={cap.genre}
+                        shellColor={cap.shellColor}
+                        size={cap.size}
+                      />
                     </div>
                   </div>
                 ))}
 
-                {/* Glossy Comic Glass Reflection Arcs */}
+                {/* Animated Sparkle Stars inside dome while cranking */}
+                {stage === 'cranking' && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
+                  >
+                    <span className="absolute top-6 left-8 text-2xl text-[#FACC15] drop-shadow-[0_2px_0_#1E1B18] animate-sparkle-twinkle">
+                      ✦
+                    </span>
+                    <span className="absolute top-12 right-8 text-xl text-[#EF4444] drop-shadow-[0_2px_0_#1E1B18] animate-sparkle-twinkle [animation-delay:140ms]">
+                      ★
+                    </span>
+                    <span className="absolute bottom-8 left-1/2 text-2xl text-white drop-shadow-[0_2px_0_#1E1B18] animate-sparkle-twinkle [animation-delay:260ms]">
+                      ✦
+                    </span>
+                  </div>
+                )}
+
+                {/* Curved Comic Glass Specular Reflections (Foreground Layer) */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-3 left-4 w-20 h-6 rounded-full bg-white/70 -rotate-12 blur-[0.5px]"
+                  className="pointer-events-none absolute top-3 left-4 z-30 w-24 h-7 rounded-full bg-white/65 -rotate-12 blur-[0.5px]"
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-11 left-3 w-4 h-12 rounded-full bg-white/55 -rotate-6"
+                  className="pointer-events-none absolute top-12 left-3 z-30 w-4 h-16 rounded-full bg-white/50 -rotate-6"
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute bottom-3 right-5 w-16 h-3 rounded-full bg-white/50 rotate-12"
+                  className="pointer-events-none absolute bottom-3 right-5 z-30 w-20 h-3.5 rounded-full bg-white/45 rotate-12"
                 />
               </div>
 
               {/* 3. Jade Mosaic Waist Trim */}
               <div className="mx-2 h-3.5 cct-tile-strip border-x-[3.5px] border-[#1E1B18]" />
 
-              {/* 4. Red Mechanical Control Deck (Coin Slot + Interactive Crank + Exit Chute) */}
-              <div className="mx-1 bg-[#EF4444] border-[3.5px] border-t-0 border-[#1E1B18] rounded-b-[1.75rem] shadow-[5px_5px_0px_#1E1B18] p-4 grid grid-cols-[0.8fr_1.15fr_1fr] gap-2.5 items-center">
+              {/* 4. Red Mechanical Control Deck (Bolts + Coin Slot + 720° Crank + Glowing Chute) */}
+              <div className="mx-1 bg-[#EF4444] border-[3.5px] border-t-0 border-[#1E1B18] rounded-b-[1.85rem] shadow-[5px_5px_0px_#1E1B18] p-3.5 sm:p-4 relative grid grid-cols-[0.78fr_1.18fr_1fr] gap-2.5 items-center">
+                {/* Corner mechanical rivet bolts */}
+                <span className="absolute top-2 left-2.5 w-2 h-2 rounded-full bg-[#FDE047] border border-[#1E1B18]" />
+                <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-[#FDE047] border border-[#1E1B18]" />
+
                 {/* Coin Slot Plate */}
                 <div className="bg-[#FFFBEB] border-[2.5px] border-[#1E1B18] rounded-xl p-2 flex flex-col items-center justify-center gap-1 shadow-[2px_2px_0px_#1E1B18]">
                   <span className="text-[10px] font-black text-[#1E1B18] leading-none">
@@ -431,41 +762,53 @@ export function GachaponMachine({
                   <span className="text-[9px] font-black text-[#EF4444]">$0 HKD</span>
                 </div>
 
-                {/* Interactive Cross-Handle Crank Dial */}
-                <div className="flex flex-col items-center justify-center gap-1">
+                {/* Interactive Double-Turn Cross-Handle Crank Dial */}
+                <div className="flex flex-col items-center justify-center gap-1 relative">
+                  {stage === 'cranking' && (
+                    <span
+                      key={`wave-${rollNonce}`}
+                      className="pointer-events-none absolute w-20 h-20 rounded-full border-4 border-[#FACC15] animate-crank-shockwave"
+                    />
+                  )}
                   <button
                     type="button"
                     onClick={handleTurnCrank}
                     disabled={isAnimating || activePoolCount === 0}
                     aria-label={mode === 'genre' ? t.spinGenreBtn : t.spinSpotBtn}
-                    className="group relative w-20 h-20 sm:w-22 sm:h-22 rounded-full bg-[#FACC15] hover:bg-[#FDE047] disabled:opacity-75 border-[3.5px] border-[#1E1B18] shadow-[3px_3px_0px_#1E1B18] flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+                    className="group relative w-20 h-20 sm:w-[86px] sm:h-[86px] rounded-full bg-[#FACC15] hover:bg-[#FDE047] disabled:opacity-75 border-[3.5px] border-[#1E1B18] shadow-[3px_3px_0px_#1E1B18] flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
                   >
-                    {/* Outer mechanical gear notches */}
-                    <span className="absolute inset-1.5 rounded-full border-2 border-dashed border-[#B45309]/70" />
-                    {/* Rotating Cross Handle */}
+                    <span className="absolute inset-1.5 rounded-full border-2 border-dashed border-[#B45309]/80" />
                     <div
-                      style={{ transform: `rotate(${crankRotation}deg)` }}
-                      className="w-14 h-5 rounded-full bg-[#FFFBEB] border-[3px] border-[#1E1B18] shadow-[1.5px_1.5px_0px_#1E1B18] transition-transform duration-500 ease-in-out flex items-center justify-center relative"
+                      style={{
+                        transform: `rotate(${crankRotation}deg)`,
+                        transition: 'transform 680ms cubic-bezier(0.34, 1.35, 0.64, 1)',
+                      }}
+                      className="w-15 h-5.5 rounded-full bg-[#FFFBEB] border-[3px] border-[#1E1B18] shadow-[1.5px_1.5px_0px_#1E1B18] flex items-center justify-center relative"
                     >
-                      <span className="w-4 h-4 rounded-full bg-[#EF4444] border-2 border-[#1E1B18]" />
+                      <span className="w-4.5 h-4.5 rounded-full bg-[#EF4444] border-2 border-[#1E1B18]" />
                     </div>
                   </button>
                   <span className="text-[10px] font-black text-[#FEF08A] tracking-wide uppercase">
-                    {t.gachaCrankHint}
+                    ↻ {t.gachaCrankHint}
                   </span>
                 </div>
 
-                {/* Hinged Capsule Exit Chute */}
+                {/* Hinged Capsule Exit Chute with Drop Glow */}
                 <div className="flex flex-col items-center gap-1">
-                  <div className="gacha-chute w-full h-20 rounded-xl relative overflow-hidden flex items-center justify-center">
-                    {/* Top Metallic Flap */}
+                  <div
+                    className={`${
+                      stage === 'dropping' || stage === 'cracking'
+                        ? 'gacha-chute-glow'
+                        : 'gacha-chute'
+                    } w-full h-20 rounded-xl relative overflow-hidden flex items-center justify-center transition-all`}
+                  >
                     <div
-                      className={`absolute top-0 inset-x-0 h-5 bg-[#44403C] border-b-2 border-[#1E1B18] transition-transform origin-top duration-200 ${
-                        stage === 'dropping' ? '-rotate-45' : 'rotate-0'
+                      className={`absolute top-0 inset-x-0 h-5 bg-[#44403C] border-b-2 border-[#1E1B18] transition-transform origin-top duration-200 z-20 ${
+                        stage === 'dropping' ? '-rotate-[55deg]' : 'rotate-0'
                       }`}
                     />
                     {stage === 'dropping' || stage === 'cracking' || stage === 'revealed' ? (
-                      <div key={`chute-${rollNonce}`} className="animate-capsule-drop pt-2">
+                      <div key={`chute-${rollNonce}`} className="animate-capsule-squash-drop pt-2">
                         <TwoToneCapsule
                           genre={activeCapsuleGenre}
                           shellColor={activeGenreColor}
@@ -480,9 +823,22 @@ export function GachaponMachine({
               </div>
             </div>
 
-            {/* Big Chunky Lever CTA Button or Zero-Match Guardrail */}
-            <div className="w-full max-w-md mx-auto">
-              {activePoolCount === 0 ? (
+            {/* Big Chunky Action CTA / Exhausted Refill / Zero-Filter Guardrail */}
+            <div className="w-full max-w-[390px] mx-auto">
+              {isExhaustedByHistory ? (
+                <div className="rounded-xl bg-[#FEF3C7] border-[3px] border-[#1E1B18] shadow-[4px_4px_0px_#1E1B18] p-3.5 text-center space-y-2">
+                  <p className="font-black text-sm text-[#1E1B18]">🎉 {t.allExhaustedTitle}</p>
+                  <p className="text-xs font-semibold text-[#57534E]">{t.allExhaustedSub}</p>
+                  <button
+                    type="button"
+                    onClick={onClearHistory}
+                    className="cct-btn bg-[#EF4444] hover:bg-[#DC2626] text-white font-black text-sm px-4 py-2 inline-flex items-center gap-1.5"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>{t.clearAndRefillBtn}</span>
+                  </button>
+                </div>
+              ) : activePoolCount === 0 ? (
                 <div className="rounded-xl bg-white border-[3px] border-[#1E1B18] shadow-[4px_4px_0px_#1E1B18] p-3.5 text-center space-y-2">
                   <p className="font-black text-sm text-[#1E1B18]">{t.zeroPoolTitle}</p>
                   <p className="text-xs font-semibold text-[#57534E]">{t.zeroPoolSub}</p>
@@ -502,7 +858,9 @@ export function GachaponMachine({
                   disabled={isAnimating}
                   className="cct-btn w-full bg-[#EF4444] hover:bg-[#DC2626] disabled:opacity-80 text-white font-black text-base sm:text-lg py-3.5 px-5 flex items-center justify-center gap-2"
                 >
-                  <Sparkles className={`w-5 h-5 text-[#FACC15] ${isAnimating ? 'animate-spin' : ''}`} />
+                  <Sparkles
+                    className={`w-5 h-5 text-[#FACC15] ${isAnimating ? 'animate-spin' : ''}`}
+                  />
                   <span>
                     {isAnimating
                       ? t.spinningBtn
@@ -517,16 +875,19 @@ export function GachaponMachine({
             </div>
           </div>
 
-          {/* RIGHT: Cracking Capsule Pedestal & Winner Order Ticket */}
+          {/* COLUMN 2: Fancy Capsule Burst Stage & Winner Order Ticket */}
           <div className="cct-card bg-white p-4 sm:p-5 flex flex-col justify-between">
             {isAnimating ? (
-              <div className="flex-1 py-8 flex flex-col items-center justify-center text-center gap-4">
+              <div className="flex-1 py-8 flex flex-col items-center justify-center text-center gap-4 overflow-hidden">
                 {stage === 'cranking' && (
                   <>
-                    <div className="w-24 h-24 rounded-full bg-[#FEF3C7] border-[3.5px] border-[#1E1B18] shadow-[4px_4px_0px_#1E1B18] flex items-center justify-center animate-gacha-shake">
-                      <TwoToneCapsule genre="cha_chaan_teng" shellColor="#EF4444" size="md" />
+                    <div className="relative w-28 h-28 flex items-center justify-center">
+                      <span className="absolute inset-0 rounded-full border-4 border-dashed border-[#FACC15] animate-sunburst-spin" />
+                      <div className="animate-vortex-1">
+                        <TwoToneCapsule genre="cha_chaan_teng" shellColor="#EF4444" size="xl" />
+                      </div>
                     </div>
-                    <p className="font-black text-base sm:text-lg text-[#1E1B18]">
+                    <p className="font-black text-base text-[#1E1B18] max-w-xs">
                       {t.stageCranking}
                     </p>
                   </>
@@ -534,16 +895,19 @@ export function GachaponMachine({
 
                 {stage === 'dropping' && (
                   <>
-                    <div key={`drop-${rollNonce}`} className="animate-capsule-drop">
-                      <div className="w-24 h-24 rounded-full border-[3.5px] border-[#1E1B18] shadow-[4px_4px_0px_#1E1B18] overflow-hidden flex flex-col">
-                        <div className="h-1/2 bg-white flex items-end justify-center">
-                          <span className="text-2xl font-black text-[#1E1B18] translate-y-1">?</span>
+                    <div key={`drop-${rollNonce}`} className="animate-capsule-squash-drop">
+                      <div className="w-26 h-26 rounded-full border-[3.5px] border-[#1E1B18] shadow-[5px_5px_0px_#1E1B18] overflow-hidden flex flex-col bg-white relative">
+                        <div className="h-1/2 bg-gradient-to-b from-white to-[#FFFBEB] flex items-end justify-center relative">
+                          <span className="text-3xl font-black text-[#1E1B18] translate-y-1">?</span>
+                          <span className="absolute top-2 left-4 w-6 h-2.5 rounded-full bg-white -rotate-20" />
                         </div>
-                        <div className="h-[3px] bg-[#1E1B18]" />
+                        <div className="h-[3.5px] bg-[#1E1B18] flex items-center justify-center">
+                          <span className="w-4 h-4 rounded-full bg-[#FACC15] border-2 border-[#1E1B18]" />
+                        </div>
                         <div className="flex-1" style={{ backgroundColor: activeGenreColor }} />
                       </div>
                     </div>
-                    <p className="font-black text-base sm:text-lg text-[#EF4444]">
+                    <p className="font-black text-base text-[#EF4444] max-w-xs">
                       {t.stageDropping}
                     </p>
                   </>
@@ -551,22 +915,44 @@ export function GachaponMachine({
 
                 {stage === 'cracking' && (
                   <>
-                    <div className="relative w-32 h-32 flex items-center justify-center">
-                      {/* Top Half Popping Open */}
-                      <div className="absolute top-3 w-20 h-10 rounded-t-full bg-white border-[3px] border-[#1E1B18] animate-capsule-top-pop z-10" />
-                      {/* Starburst + Winning Food Icon */}
+                    <div className="relative w-40 h-40 flex items-center justify-center">
+                      {/* Rotating Golden Comic Sunburst Halo */}
                       <div
-                        className={`w-20 h-20 rounded-2xl border-[3px] border-[#1E1B18] shadow-[3px_3px_0px_#1E1B18] flex items-center justify-center animate-starburst z-20 ${GENRE_LABELS[activeCapsuleGenre].bgClass}`}
+                        aria-hidden="true"
+                        className="absolute inset-2 rounded-full border-[5px] border-dashed border-[#FACC15] bg-[#FEF3C7]/70 animate-sunburst-spin"
+                      />
+                      {/* 8 Colorful Comic Confetti Burst Particles */}
+                      {CONFETTI_SPECS.map((c, idx) => (
+                        <span
+                          key={idx}
+                          style={
+                            {
+                              backgroundColor: c.color,
+                              width: `${c.size}px`,
+                              height: `${c.size}px`,
+                              animationDelay: c.delay,
+                              '--tx': c.tx,
+                              '--ty': c.ty,
+                            } as CSSProperties
+                          }
+                          className="absolute rounded-sm border-2 border-[#1E1B18] animate-confetti-burst z-30"
+                        />
+                      ))}
+                      {/* Top Half Popping Open */}
+                      <div className="absolute top-5 w-24 h-12 rounded-t-full bg-white border-[3.5px] border-[#1E1B18] animate-capsule-top-pop z-10" />
+                      {/* Winning Food Icon Zooming Out */}
+                      <div
+                        className={`w-22 h-22 rounded-2xl border-[3.5px] border-[#1E1B18] shadow-[4px_4px_0px_#1E1B18] flex items-center justify-center animate-starburst z-20 ${GENRE_LABELS[activeCapsuleGenre].bgClass}`}
                       >
-                        <GenreFoodIcon genre={activeCapsuleGenre} className="w-14 h-14" />
+                        <GenreFoodIcon genre={activeCapsuleGenre} className="w-16 h-16" />
                       </div>
                       {/* Bottom Half Popping Open */}
                       <div
-                        className="absolute bottom-3 w-20 h-10 rounded-b-full border-[3px] border-[#1E1B18] animate-capsule-bottom-pop z-10"
+                        className="absolute bottom-5 w-24 h-12 rounded-b-full border-[3.5px] border-[#1E1B18] animate-capsule-bottom-pop z-10"
                         style={{ backgroundColor: activeGenreColor }}
                       />
                     </div>
-                    <p className="font-black text-base sm:text-lg text-[#10B981]">
+                    <p className="font-black text-base text-[#10B981] max-w-xs">
                       {t.stageCracking}
                     </p>
                   </>
@@ -579,7 +965,7 @@ export function GachaponMachine({
                     ★ {t.genreJackpotLabel}
                   </span>
                   <span className="text-xs font-black text-[#57534E]">
-                    {winningGenreSpots.length} {lang === 'zh' ? '間符合' : 'matches'}
+                    {winningGenreAvailableSpots.length} {lang === 'zh' ? '間未抽' : 'un-rolled'}
                   </span>
                 </div>
 
@@ -600,7 +986,7 @@ export function GachaponMachine({
                 </div>
 
                 <div className="space-y-2">
-                  {winningGenreSpots.slice(0, 3).map((spot) => {
+                  {winningGenreAvailableSpots.slice(0, 3).map((spot) => {
                     const spotDist = distanceBySpotId[spot.id];
                     return (
                       <button
@@ -625,11 +1011,12 @@ export function GachaponMachine({
                   })}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <div className="grid grid-cols-1 gap-2 pt-1">
                   <button
                     type="button"
                     onClick={handlePickOneFromWinningGenre}
-                    className="cct-btn bg-[#10B981] hover:bg-[#059669] text-white font-black text-xs sm:text-sm py-2.5 px-3 flex items-center justify-center gap-1.5"
+                    disabled={winningGenreAvailableSpots.length === 0}
+                    className="cct-btn bg-[#10B981] hover:bg-[#059669] disabled:opacity-60 text-white font-black text-xs sm:text-sm py-2.5 px-3 flex items-center justify-center gap-1.5"
                   >
                     <Target className="w-4 h-4 shrink-0" />
                     <span>{t.pickOneFromGenreBtn}</span>
@@ -640,7 +1027,7 @@ export function GachaponMachine({
                     className="cct-btn bg-[#FACC15] hover:bg-[#FDE047] text-[#1E1B18] font-black text-xs sm:text-sm py-2.5 px-3 flex items-center justify-center gap-1.5"
                   >
                     <Filter className="w-4 h-4 shrink-0" />
-                    <span>{t.filterAllInGenreBtn(winningGenreSpots.length)}</span>
+                    <span>{t.filterAllInGenreBtn(winningGenreAvailableSpots.length)}</span>
                   </button>
                 </div>
               </div>
@@ -720,7 +1107,6 @@ export function GachaponMachine({
                     )}
                   </div>
 
-                  {/* Phase 4: Tried & Loved Pulse Button */}
                   <button
                     type="button"
                     onClick={() => onPulseSpot(selectedSpot)}
@@ -740,12 +1126,12 @@ export function GachaponMachine({
                 </div>
 
                 {/* One-Tap Navigation & OpenRice CTAs */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
                   <a
                     href={getGoogleMapsUrl(selectedSpot, userLocation)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="cct-btn bg-[#10B981] hover:bg-[#059669] text-white font-black text-xs sm:text-sm py-2.5 px-3 flex items-center justify-center gap-1.5"
+                    className="cct-btn bg-[#10B981] hover:bg-[#059669] text-white font-black text-xs py-2.5 px-3 flex items-center justify-center gap-1.5"
                   >
                     <Navigation className="w-4 h-4 shrink-0" />
                     <span>{t.googleMapsBtn}</span>
@@ -754,7 +1140,7 @@ export function GachaponMachine({
                     href={getOpenRiceUrl(selectedSpot, lang)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="cct-btn bg-[#FACC15] hover:bg-[#FDE047] text-[#1E1B18] font-black text-xs sm:text-sm py-2.5 px-3 flex items-center justify-center gap-1.5"
+                    className="cct-btn bg-[#FACC15] hover:bg-[#FDE047] text-[#1E1B18] font-black text-xs py-2.5 px-3 flex items-center justify-center gap-1.5"
                   >
                     <span>
                       {selectedSpot.hasOpenRiceBooking ? t.openRiceBookBtn : t.openRiceBtn}
@@ -766,7 +1152,7 @@ export function GachaponMachine({
             ) : (
               <div className="py-8 flex-1 flex flex-col items-center justify-center text-center gap-3.5">
                 <div className="animate-capsule-float">
-                  <TwoToneCapsule genre="cha_chaan_teng" shellColor="#EF4444" size="md" />
+                  <TwoToneCapsule genre="cha_chaan_teng" shellColor="#EF4444" size="xl" />
                 </div>
                 <p className="font-bold text-sm sm:text-base text-[#44403C] max-w-xs">
                   {t.gachaIdlePrompt}
@@ -774,6 +1160,105 @@ export function GachaponMachine({
               </div>
             )}
           </div>
+
+          {/* COLUMN 3: Side-by-Side Randomiser Track Record (No-Repeat History Clipboard) */}
+          <aside className="cct-card bg-[#FFF8E7] flex flex-col overflow-hidden">
+            <div className="bg-[#1E1B18] text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-sm font-black text-[#FACC15] flex items-center gap-1.5">
+                  <ClipboardList className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{t.historyTitle}</span>
+                </h3>
+                <p className="text-[10px] font-bold text-[#D6D3D1] truncate">{t.historySub}</p>
+              </div>
+
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onClearHistory}
+                  className="cct-pill bg-[#EF4444] hover:bg-[#DC2626] text-white border-white/80 text-[11px] font-black px-2.5 py-1 rounded-lg inline-flex items-center gap-1 shrink-0"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>{t.clearHistoryBtn}</span>
+                </button>
+              )}
+            </div>
+
+            {history.length > 0 && (
+              <div className="px-3.5 py-1.5 bg-[#FEF3C7] border-b-2 border-[#1E1B18] flex items-center justify-between text-[11px] font-black text-[#92400E]">
+                <span>{t.historyCountBadge(history.length)}</span>
+                <span>{t.poolCount(activePoolCount)}</span>
+              </div>
+            )}
+
+            <div className="flex-1 p-3 overflow-y-auto max-h-[380px] space-y-2">
+              {history.length === 0 ? (
+                <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-center px-3 gap-2.5 text-[#78716C]">
+                  <ClipboardList className="w-10 h-10 opacity-40" />
+                  <p className="text-xs font-bold leading-relaxed">{t.historyEmpty}</p>
+                </div>
+              ) : (
+                history.map((item, idx) => {
+                  const numberLabel = history.length - idx;
+                  const isCurrent = item.kind === 'spot' && selectedSpot?.id === item.spotId;
+                  return (
+                    <div
+                      key={item.key}
+                      onClick={() => handleHistoryItemClick(item)}
+                      className={`rounded-xl border-2 border-[#1E1B18] px-2.5 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                        isCurrent
+                          ? 'bg-[#FEF3C7] ring-2 ring-[#EF4444]'
+                          : 'bg-white hover:bg-[#FFFBEB]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[10px] font-black bg-[#1E1B18] text-[#FACC15] rounded-md px-1.5 py-0.5 shrink-0">
+                          #{numberLabel}
+                        </span>
+                        <div
+                          className={`w-8 h-8 rounded-lg border-2 border-[#1E1B18] flex items-center justify-center shrink-0 ${GENRE_LABELS[item.genreId].bgClass}`}
+                        >
+                          <GenreFoodIcon genre={item.genreId} className="w-6 h-6" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1">
+                            <p className="font-black text-xs text-[#1E1B18] truncate">
+                              {item.titleZh}
+                            </p>
+                            <span
+                              className={`text-[9px] font-black px-1 rounded border border-[#1E1B18] shrink-0 ${
+                                item.kind === 'genre'
+                                  ? 'bg-[#FACC15] text-[#1E1B18]'
+                                  : 'bg-[#ECFDF5] text-[#065F46]'
+                              }`}
+                            >
+                              {item.kind === 'genre' ? t.historyGenreTag : t.historySpotTag}
+                            </span>
+                          </div>
+                          <p className="text-[10px] font-semibold text-[#57534E] truncate">
+                            {lang === 'zh' ? item.subtitleZh : item.subtitleEn}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRemoveHistory(item.key);
+                        }}
+                        className="w-6 h-6 rounded-md hover:bg-[#FEF2F2] text-[#78716C] hover:text-[#EF4444] flex items-center justify-center shrink-0 cursor-pointer"
+                        aria-label="Remove item from track record"
+                        title={lang === 'zh' ? '放返入扭蛋機' : 'Return to pool'}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </aside>
         </div>
       </div>
     </section>

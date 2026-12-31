@@ -46,6 +46,18 @@ export interface FilterState {
   sortByDistance: boolean;
 }
 
+export interface GachaHistoryItem {
+  key: string;
+  kind: 'spot' | 'genre';
+  spotId?: string;
+  genreId: GenreId;
+  titleZh: string;
+  titleEn: string;
+  subtitleZh: string;
+  subtitleEn: string;
+  createdAt: number;
+}
+
 export interface Restaurant {
   id: string;
   nameZh: string;

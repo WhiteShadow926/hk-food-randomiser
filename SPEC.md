@@ -22,9 +22,11 @@
 - Restaurant cards **always** display both Traditional Chinese and English restaurant & signature dish names for easy street-sign recognition.
 
 ### Randomiser Mechanic (Upgraded in Phase 4 — Deluxe Cha Chaan Teng Pop-Art 扭蛋機 / Gachapon Capsule Machine)
-- Custom Cha Chaan Teng Pop-Art **扭蛋機 (Gachapon Capsule Machine)** with a panoramic glass dome packed with tumbling two-tone cartoon food capsules, a rotating mechanical cross-handle crank (`扭蛋旋鈕`), hinged exit chute (`出蛋口`), and 4-stage crank → drop → crack-open → reveal animation.
-- **Genre Capsule Mode (`扭菜式蛋` / Genre Capsule):** Dispenses and cracks open a cuisine craving capsule, then surfaces top matching HK spots (with one-tap spot roll inside that genre).
-- **Spot/Dish Capsule Mode (`直接扭餐廳` / Restaurant Capsule):** Cracks open a specific Hong Kong restaurant + signature dish capsule respecting all active filters (district, genre, price, distance radius, booking, Rising Stars).
+- Custom Cha Chaan Teng Pop-Art **扭蛋機 (Gachapon Capsule Machine)** with a golden-crowned panoramic glass dome packed edge-to-edge with 22 large overlapping two-tone cartoon food capsules, a `720°` double-turn mechanical cross-handle crank (`扭蛋旋鈕`), glowing exit chute drop (`出蛋口`), and comic confetti + sunburst crack-open reveal.
+- **Inline Location Lock (`鎖定扭蛋地區`):** One-tap district or nearby GPS radius (`≤1km` / `≤3km`) locking directly on the machine.
+- **Side-by-Side Track Record (`扭蛋紀錄單`) + No-Repeat Exclusion:** Displays rolled items right beside the machine with `localStorage` persistence, per-item return (`×`), and one-tap **`清空紀錄 / Clear List`** — anything in the Track Record is strictly excluded from future randomiser rolls until cleared.
+- **Genre Capsule Mode (`扭菜式蛋` / Genre Capsule):** Dispenses and cracks open a cuisine craving capsule, then surfaces un-rolled matching HK spots (with one-tap spot roll inside that genre).
+- **Spot/Dish Capsule Mode (`直接扭餐廳` / Restaurant Capsule):** Cracks open a specific Hong Kong restaurant + signature dish capsule respecting all active filters and Track Record exclusions.
 
 ### Starter HK Dataset Scope (`4A` — ~50 Curated Spots, 8 Hubs, 10 Genres)
 - **8 High-Density Foodie & Lunch Hubs:**

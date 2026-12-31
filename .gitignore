@@ -1,8 +1,11 @@
 node_modules/
 dist/
 .vercel/
+supabase/.temp/
 .env
 .env.*
 *.local
+*.docx
+Token.*
 .DS_Store
 Thumbs.db

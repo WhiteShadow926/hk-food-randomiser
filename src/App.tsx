@@ -16,6 +16,7 @@ import {
 } from './services/supabaseFood';
 import type {
   FilterState,
+  GachaHistoryItem,
   GenreId,
   Language,
   RandomiserMode,
@@ -23,6 +24,8 @@ import type {
   UserLocation,
 } from './types/food';
 import { calculateDistanceKm, isInsideHongKong } from './utils/geo';
+
+const HISTORY_STORAGE_KEY = 'rascal_gacha_track_record_v1';
 
 const DEFAULT_FILTERS: FilterState = {
   district: 'all',
@@ -36,7 +39,8 @@ const DEFAULT_FILTERS: FilterState = {
 
 function enrichSeedDefaults(spots: Restaurant[]): Restaurant[] {
   return spots.map((spot, idx) => {
-    const baseline = spot.baselineGrowthScore ?? (spot.isRisingStar ? 42 - (idx % 12) : 14 + (idx % 8));
+    const baseline =
+      spot.baselineGrowthScore ?? (spot.isRisingStar ? 42 - (idx % 12) : 14 + (idx % 8));
     return {
       ...spot,
       baselineGrowthScore: baseline,
@@ -44,6 +48,17 @@ function enrichSeedDefaults(spots: Restaurant[]): Restaurant[] {
       risingScore: spot.risingScore ?? baseline,
     };
   });
+}
+
+function loadGachaHistory(): GachaHistoryItem[] {
+  try {
+    const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as GachaHistoryItem[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 export function App() {
@@ -55,6 +70,7 @@ export function App() {
   );
   const [cloudConnected, setCloudConnected] = useState(false);
   const [pulsedIds, setPulsedIds] = useState<Set<string>>(() => loadPulsedIdsToday());
+  const [gachaHistory, setGachaHistory] = useState<GachaHistoryItem[]>(() => loadGachaHistory());
   const [selectedSpotId, setSelectedSpotId] = useState<string | null>(null);
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [isLocating, setIsLocating] = useState(false);
@@ -62,6 +78,15 @@ export function App() {
   const [focusMapNonce, setFocusMapNonce] = useState(0);
 
   const t = UI_COPY[lang];
+
+  // Persist Track Record to localStorage
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(gachaHistory));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [gachaHistory]);
 
   // Hydrate live cloud restaurants & Rising Stars scores from Supabase Free Tier on mount
   useEffect(() => {
@@ -121,10 +146,21 @@ export function App() {
     return filtered;
   }, [restaurants, filters, userLocation, distanceBySpotId]);
 
+  const handleAddHistory = (item: GachaHistoryItem) => {
+    setGachaHistory((prev) => [item, ...prev]);
+  };
+
+  const handleRemoveHistory = (key: string) => {
+    setGachaHistory((prev) => prev.filter((item) => item.key !== key));
+  };
+
+  const handleClearHistory = () => {
+    setGachaHistory([]);
+  };
+
   const handlePulseSpot = (spot: Restaurant) => {
     if (pulsedIds.has(spot.id)) return;
 
-    // Optimistic UI update
     setPulsedIds((prev) => new Set(prev).add(spot.id));
     setRestaurants((prev) =>
       prev.map((item) =>
@@ -245,7 +281,7 @@ export function App() {
 
       {/* Top Navigation Header */}
       <header className="sticky top-0 z-50 bg-[#FFF8E7]/95 backdrop-blur-sm border-b-[3px] border-[#1E1B18]">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-12 h-12 rounded-2xl bg-[#FACC15] border-[3px] border-[#1E1B18] shadow-[3px_3px_0px_#1E1B18] flex items-center justify-center shrink-0">
               <RascalMascotIcon className="w-10 h-10" />
@@ -286,8 +322,8 @@ export function App() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8 space-y-7">
-        {/* Hero Deluxe Cha Chaan Teng 扭蛋機 */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:py-8 space-y-7">
+        {/* Hero Deluxe Cha Chaan Teng 扭蛋機 + Side-by-Side Track Record */}
         <GachaponMachine
           lang={lang}
           mode={mode}
@@ -299,8 +335,14 @@ export function App() {
           distanceBySpotId={distanceBySpotId}
           selectedSpot={selectedSpot}
           pulsedIds={pulsedIds}
+          history={gachaHistory}
           onSelectSpot={handleSelectSpot}
           onPulseSpot={handlePulseSpot}
+          onAddHistory={handleAddHistory}
+          onRemoveHistory={handleRemoveHistory}
+          onClearHistory={handleClearHistory}
+          onChangeFilters={setFilters}
+          onRequestLocation={handleLocateGps}
           onApplyGenreFilter={handleApplyGenreFilter}
           onResetFilters={handleResetFilters}
         />
