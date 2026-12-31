@@ -7,8 +7,9 @@ import {
   DISTRICT_LABELS,
   GENRE_LABELS,
   UI_COPY,
+  matchesCravingScope,
 } from '../data/i18n';
-import type { DistanceLimit, FilterState, Language, UserLocation } from '../types/food';
+import type { DistanceLimit, FilterState, GenreId, Language, UserLocation } from '../types/food';
 import { GenreFoodIcon } from './FoodIcons';
 
 interface FilterBarProps {
@@ -34,6 +35,7 @@ export function FilterBar({
 }: FilterBarProps) {
   const t = UI_COPY[lang];
   const hasActiveFilter =
+    filters.scope !== 'all' ||
     filters.district !== 'all' ||
     filters.genre !== 'all' ||
     filters.priceTier !== 'all' ||
@@ -55,6 +57,16 @@ export function FilterBar({
     onChange({
       ...filters,
       maxDistanceKm: filters.maxDistanceKm === limit ? 'all' : limit,
+    });
+  };
+
+  const handleGenreClick = (g: GenreId) => {
+    const nextGenre = filters.genre === g ? 'all' : g;
+    const scopeConflicts = nextGenre !== 'all' && !matchesCravingScope(nextGenre, filters.scope);
+    onChange({
+      ...filters,
+      genre: nextGenre,
+      scope: scopeConflicts ? 'all' : filters.scope,
     });
   };
 
@@ -117,7 +129,7 @@ export function FilterBar({
         </div>
       </div>
 
-      {/* Genre Pills */}
+      {/* Genre Pills (all 12 genres including Drinks & Bar/Wine) */}
       <div className="space-y-1.5">
         <p className="text-xs font-black uppercase tracking-wide text-[#78716C]">{t.genreLabel}</p>
         <div className="flex items-center gap-2 flex-wrap">
@@ -136,7 +148,7 @@ export function FilterBar({
             <button
               key={g}
               type="button"
-              onClick={() => onChange({ ...filters, genre: filters.genre === g ? 'all' : g })}
+              onClick={() => handleGenreClick(g)}
               className={`cct-pill px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1.5 ${
                 filters.genre === g
                   ? `${GENRE_LABELS[g].bgClass} text-[#1E1B18] ring-2 ring-[#EF4444]`

@@ -1,4 +1,11 @@
-import type { DistanceLimit, DistrictId, GenreId, Language, PriceTier } from '../types/food';
+import type {
+  CravingScope,
+  DistanceLimit,
+  DistrictId,
+  GenreId,
+  Language,
+  PriceTier,
+} from '../types/food';
 
 export const ALL_GENRES: GenreId[] = [
   'cha_chaan_teng',
@@ -11,6 +18,8 @@ export const ALL_GENRES: GenreId[] = [
   'taiwanese',
   'cafe_western',
   'dessert',
+  'drinks',
+  'bar_wine',
 ];
 
 export const ALL_DISTRICTS: DistrictId[] = [
@@ -28,6 +37,21 @@ export const ALL_PRICE_TIERS: PriceTier[] = ['<$50', '$50-$100', '$101-$200', '$
 
 export const ALL_DISTANCE_LIMITS: DistanceLimit[] = ['all', 1, 3, 5];
 
+export function matchesCravingScope(genre: GenreId, scope: CravingScope): boolean {
+  switch (scope) {
+    case 'all':
+      return true;
+    case 'meals_only':
+      return genre !== 'dessert' && genre !== 'drinks' && genre !== 'bar_wine';
+    case 'dessert_only':
+      return genre === 'dessert';
+    case 'drinks_only':
+      return genre === 'drinks';
+    case 'bar_only':
+      return genre === 'bar_wine';
+  }
+}
+
 export const UI_COPY: Record<
   Language,
   {
@@ -43,6 +67,17 @@ export const UI_COPY: Record<
     modeGenreSub: string;
     modeSpot: string;
     modeSpotSub: string;
+    // Craving Scope
+    scopeLabel: string;
+    scopeAll: string;
+    scopeMealsOnly: string;
+    scopeDessertOnly: string;
+    scopeDrinksOnly: string;
+    scopeBarOnly: string;
+    scopeMealsBadge: string;
+    scopeDessertBadge: string;
+    scopeDrinksBadge: string;
+    scopeBarBadge: string;
     // Location Lock & Track Record
     lockLocationLabel: string;
     unlockedAllHk: string;
@@ -144,6 +179,17 @@ export const UI_COPY: Record<
     modeGenreSub: '先扭今日想食乜菜系',
     modeSpot: '直接扭餐廳',
     modeSpotSub: '跌出餐廳 + 招牌菜',
+    // Craving Scope
+    scopeLabel: '扭蛋飲食範圍',
+    scopeAll: '全部類型',
+    scopeMealsOnly: '只扭正餐（排除甜品/飲品/酒）',
+    scopeDessertOnly: '只扭甜品 / 糖水',
+    scopeDrinksOnly: '只扭手搖 / 飲品店',
+    scopeBarOnly: '只扭酒吧 / Wine',
+    scopeMealsBadge: '正餐專場',
+    scopeDessertBadge: '甜品專場',
+    scopeDrinksBadge: '飲品專場',
+    scopeBarBadge: '酒吧/Wine專場',
     // Location Lock & Track Record
     lockLocationLabel: '鎖定扭蛋地區',
     unlockedAllHk: '全港任扭',
@@ -173,7 +219,7 @@ export const UI_COPY: Record<
     pickOneFromGenreBtn: '喺呢類再扭一間餐廳！',
     filterAllInGenreBtn: (n) => `下面睇晒全部 (${n} 間)`,
     winnerTicketLabel: '小屁孩扭蛋開飯單',
-    signatureLabel: '必食招牌菜',
+    signatureLabel: '必食招牌',
     openRiceBtn: 'OpenRice 睇詳情',
     openRiceBookBtn: 'OpenRice 即時訂座',
     googleMapsBtn: 'Google Maps 帶路',
@@ -182,7 +228,7 @@ export const UI_COPY: Record<
     risingStarBadge: '人氣急升',
     gachaIdlePrompt: '撳左邊金色旋鈕或者紅色大掣，即刻幫你扭一粒香港美食扭蛋！',
     zeroPoolTitle: '扭蛋機暫時無符合條件嘅扭蛋喎！',
-    zeroPoolSub: '放鬆少少距離、地區、價錢或者訂座條件，即刻補滿扭蛋。',
+    zeroPoolSub: '放鬆少少範圍、地區、價錢或者訂座條件，即刻補滿扭蛋。',
     resetFiltersBtn: '一鍵重設篩選',
     // Phase 3: GPS & Map
     locationTitle: '即時定位 & 距離排序',
@@ -221,14 +267,14 @@ export const UI_COPY: Record<
     genreLabel: '菜式',
     priceLabel: '消費',
     allDistricts: '全港 8 大食區',
-    allGenres: '全部 10 款菜式',
+    allGenres: '全部 12 款類型',
     allPrices: '不限價錢',
     bookingToggle: 'OpenRice 可訂座',
     risingToggle: '只睇人氣急升',
-    showingCount: (shown, total) => `顯示 ${shown} / ${total} 間飯堂`,
-    gridTitle: '全港精選飯堂一覽',
-    gridEmptyTitle: '無符合條件嘅飯堂',
-    gridEmptySub: '試下取消部分距離或篩選條件，睇返更多香港好嘢食！',
+    showingCount: (shown, total) => `顯示 ${shown} / ${total} 間店舖`,
+    gridTitle: '全港精選飯堂、甜品、飲品 & 酒吧',
+    gridEmptyTitle: '無符合條件嘅店舖',
+    gridEmptySub: '試下取消部分距離、範圍或篩選條件，睇返更多香港好去處！',
     footerNote: '小屁孩飯堂 • 100% 免費雲端香港美食扭蛋機 • Supabase + OpenStreetMap + 合規 OpenRice 連結',
   },
   en: {
@@ -244,6 +290,17 @@ export const UI_COPY: Record<
     modeGenreSub: 'Roll a craving first',
     modeSpot: 'Spot Capsule',
     modeSpotSub: 'Instant spot + dish',
+    // Craving Scope
+    scopeLabel: 'Craving Mode',
+    scopeAll: 'Everything',
+    scopeMealsOnly: 'Meals Only (No Dessert/Drinks/Bar)',
+    scopeDessertOnly: 'Desserts Only',
+    scopeDrinksOnly: 'Drinks Shops Only',
+    scopeBarOnly: 'Bar & Wine Only',
+    scopeMealsBadge: 'Meals Only',
+    scopeDessertBadge: 'Desserts Only',
+    scopeDrinksBadge: 'Drinks Only',
+    scopeBarBadge: 'Bar & Wine',
     // Location Lock & Track Record
     lockLocationLabel: 'Lock Location',
     unlockedAllHk: 'All HK (Unlocked)',
@@ -268,12 +325,12 @@ export const UI_COPY: Record<
     rerollBtn: 'Roll Another Capsule!',
     stageCranking: 'Clack-clack! Double-turn crank & capsule vortex spinning...',
     stageDropping: 'Clunk! Mystery food capsule dropped & rattling...',
-    stageCracking: 'POP! Golden burst! Cracking open your HK meal...',
+    stageCracking: 'POP! Golden burst! Cracking open your HK pick...',
     genreJackpotLabel: "Capsule Popped! Today's Craving",
     pickOneFromGenreBtn: 'Roll 1 Spot From This Genre!',
     filterAllInGenreBtn: (n) => `View All ${n} Below`,
     winnerTicketLabel: 'Gachapon Order Ticket',
-    signatureLabel: 'Signature Dish',
+    signatureLabel: 'Signature Pick',
     openRiceBtn: 'View on OpenRice',
     openRiceBookBtn: 'Book on OpenRice',
     googleMapsBtn: 'Open in Google Maps',
@@ -282,7 +339,7 @@ export const UI_COPY: Record<
     risingStarBadge: 'Rising Star',
     gachaIdlePrompt: 'Tap the golden gachapon crank or the big red button to drop a mystery HK food capsule!',
     zeroPoolTitle: 'No capsules match these filters!',
-    zeroPoolSub: 'Loosen your distance, district, budget, or booking filters to refill the dome.',
+    zeroPoolSub: 'Loosen your craving mode, distance, district, or budget filters to refill the dome.',
     resetFiltersBtn: 'Reset Filters',
     // Phase 3: GPS & Map
     locationTitle: 'Live GPS & Distance Sorting',
@@ -318,17 +375,17 @@ export const UI_COPY: Record<
     filterRisingQuickBtn: 'Filter Rising Only',
     filtersTitle: 'Smart HK Filters',
     districtLabel: 'District',
-    genreLabel: 'Cuisine',
+    genreLabel: 'Cuisine / Type',
     priceLabel: 'Budget',
     allDistricts: 'All 8 HK Hubs',
-    allGenres: 'All 10 Genres',
+    allGenres: 'All 12 Types',
     allPrices: 'Any Budget',
     bookingToggle: 'OpenRice Booking',
     risingToggle: 'Rising Stars Only',
     showingCount: (shown, total) => `Showing ${shown} of ${total} spots`,
-    gridTitle: 'Curated Hong Kong Canteen List',
-    gridEmptyTitle: 'No restaurants match this combo',
-    gridEmptySub: 'Reset or relax one of the distance or cuisine filters above.',
+    gridTitle: 'Curated Hong Kong Food, Dessert, Drinks & Bars',
+    gridEmptyTitle: 'No spots match this combo',
+    gridEmptySub: 'Reset or relax one of the craving mode, distance, or cuisine filters above.',
     footerNote: '小屁孩飯堂 (Little Rascal Canteen) • 100% Free Cloud HK Food Gachapon • Supabase + OpenStreetMap + OpenRice',
   },
 };
@@ -344,9 +401,11 @@ export const GENRE_LABELS: Record<
   hotpot: { zh: '火鍋 / 打邊爐', en: 'Hotpot', bgClass: 'bg-[#F87171]', hexColor: '#F87171', shortEmoji: '🍲' },
   japanese: { zh: '日本菜 / 拉麵', en: 'Japanese / Ramen', bgClass: 'bg-[#93C5FD]', hexColor: '#93C5FD', shortEmoji: '🍥' },
   thai: { zh: '泰國菜', en: 'Thai', bgClass: 'bg-[#6EE7B7]', hexColor: '#6EE7B7', shortEmoji: '🌶️' },
-  taiwanese: { zh: '台灣菜', en: 'Taiwanese', bgClass: 'bg-[#C4B5FD]', hexColor: '#C4B5FD', shortEmoji: '🧋' },
+  taiwanese: { zh: '台灣菜', en: 'Taiwanese', bgClass: 'bg-[#C4B5FD]', hexColor: '#C4B5FD', shortEmoji: '🍚' },
   cafe_western: { zh: '西式 / Cafe', en: 'Cafe / Western', bgClass: 'bg-[#A5F3FC]', hexColor: '#A5F3FC', shortEmoji: '🥐' },
   dessert: { zh: '糖水 / 甜品', en: 'Tong Sui / Dessert', bgClass: 'bg-[#F9A8D4]', hexColor: '#F9A8D4', shortEmoji: '🍧' },
+  drinks: { zh: '手搖 / 飲品店', en: 'Drinks & Tea', bgClass: 'bg-[#DDD6FE]', hexColor: '#DDD6FE', shortEmoji: '🧋' },
+  bar_wine: { zh: '酒吧 / Wine Bar', en: 'Bar & Wine', bgClass: 'bg-[#FECDD3]', hexColor: '#FECDD3', shortEmoji: '🍷' },
 };
 
 export const DISTRICT_LABELS: Record<DistrictId, { zh: string; en: string }> = {

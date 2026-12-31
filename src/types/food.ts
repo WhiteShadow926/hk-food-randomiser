@@ -12,7 +12,9 @@ export type GenreId =
   | 'thai'
   | 'taiwanese'
   | 'cafe_western'
-  | 'dessert';
+  | 'dessert'
+  | 'drinks'
+  | 'bar_wine';
 
 export type DistrictId =
   | 'central_sheung_wan'
@@ -26,6 +28,8 @@ export type DistrictId =
 
 export type RandomiserMode = 'genre' | 'spot';
 
+export type CravingScope = 'all' | 'meals_only' | 'dessert_only' | 'drinks_only' | 'bar_only';
+
 export type DistanceLimit = 'all' | 1 | 3 | 5;
 
 export interface UserLocation {
@@ -37,6 +41,7 @@ export interface UserLocation {
 }
 
 export interface FilterState {
+  scope: CravingScope;
   district: DistrictId | 'all';
   genre: GenreId | 'all';
   priceTier: PriceTier | 'all';

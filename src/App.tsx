@@ -7,7 +7,7 @@ import { GachaponMachine } from './components/GachaponMachine';
 import { LocationBar } from './components/LocationBar';
 import { RestaurantCard } from './components/RestaurantCard';
 import { RisingStarsShelf } from './components/RisingStarsShelf';
-import { UI_COPY } from './data/i18n';
+import { UI_COPY, matchesCravingScope } from './data/i18n';
 import { MOCK_RESTAURANTS } from './data/mockRestaurants';
 import {
   fetchCloudRestaurants,
@@ -28,6 +28,7 @@ import { calculateDistanceKm, isInsideHongKong } from './utils/geo';
 const HISTORY_STORAGE_KEY = 'rascal_gacha_track_record_v1';
 
 const DEFAULT_FILTERS: FilterState = {
+  scope: 'all',
   district: 'all',
   genre: 'all',
   priceTier: 'all',
@@ -79,7 +80,6 @@ export function App() {
 
   const t = UI_COPY[lang];
 
-  // Persist Track Record to localStorage
   useEffect(() => {
     try {
       window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(gachaHistory));
@@ -88,13 +88,25 @@ export function App() {
     }
   }, [gachaHistory]);
 
-  // Hydrate live cloud restaurants & Rising Stars scores from Supabase Free Tier on mount
+  // Hydrate live cloud restaurants & merge cleanly with canonical local seed so new spots are never dropped
   useEffect(() => {
     let active = true;
     fetchCloudRestaurants().then(({ restaurants: cloudSpots, connected }) => {
       if (!active) return;
       if (connected && cloudSpots && cloudSpots.length > 0) {
-        setRestaurants(cloudSpots);
+        const cloudById = new Map(cloudSpots.map((spot) => [spot.id, spot]));
+        const localBaseline = enrichSeedDefaults(MOCK_RESTAURANTS);
+        const merged: Restaurant[] = localBaseline.map((localSpot) => {
+          const remote = cloudById.get(localSpot.id);
+          return remote ? { ...localSpot, ...remote } : localSpot;
+        });
+        const localIds = new Set(localBaseline.map((s) => s.id));
+        for (const remote of cloudSpots) {
+          if (!localIds.has(remote.id)) {
+            merged.push(remote);
+          }
+        }
+        setRestaurants(merged);
         setCloudConnected(true);
       }
     });
@@ -125,6 +137,7 @@ export function App() {
 
   const filteredRestaurants = useMemo(() => {
     const filtered = restaurants.filter((spot) => {
+      if (!matchesCravingScope(spot.genre, filters.scope)) return false;
       if (filters.district !== 'all' && spot.district !== filters.district) return false;
       if (filters.genre !== 'all' && spot.genre !== filters.genre) return false;
       if (filters.priceTier !== 'all' && spot.priceTier !== filters.priceTier) return false;
@@ -255,7 +268,11 @@ export function App() {
   };
 
   const handleApplyGenreFilter = (genre: GenreId) => {
-    setFilters((prev) => ({ ...prev, genre }));
+    setFilters((prev) => ({
+      ...prev,
+      genre,
+      scope: matchesCravingScope(genre, prev.scope) ? prev.scope : 'all',
+    }));
   };
 
   const handleSelectSpot = (spot: Restaurant) => {
@@ -323,7 +340,7 @@ export function App() {
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:py-8 space-y-7">
-        {/* Hero Deluxe Cha Chaan Teng 扭蛋機 + Side-by-Side Track Record */}
+        {/* Hero Deluxe Cha Chaan Teng 扭蛋機 + Craving Scope + Location Lock + Side-by-Side Track Record */}
         <GachaponMachine
           lang={lang}
           mode={mode}

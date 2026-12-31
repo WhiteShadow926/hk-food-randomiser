@@ -15,6 +15,7 @@ import {
   Trash2,
   Unlock,
   Utensils,
+  Wine,
   X,
 } from 'lucide-react';
 import {
@@ -23,8 +24,10 @@ import {
   DISTRICT_LABELS,
   GENRE_LABELS,
   UI_COPY,
+  matchesCravingScope,
 } from '../data/i18n';
 import type {
+  CravingScope,
   DistrictId,
   FilterState,
   GachaHistoryItem,
@@ -78,32 +81,28 @@ interface DomeCapsule {
 
 // 22 large overlapping capsules packed edge-to-edge filling the entire glass dome
 const PACKED_DOME_CAPSULES: DomeCapsule[] = [
-  // Back layer (fills upper & mid gaps tightly)
   { id: 1, genre: 'cha_chaan_teng', shellColor: '#FACC15', left: '-2%', top: '2%', rotate: -18, size: 'lg', zIndex: 10, vortexClass: 'animate-vortex-1', delayMs: 0 },
   { id: 2, genre: 'dim_sum', shellColor: '#EF4444', left: '16%', top: '-2%', rotate: 14, size: 'xl', zIndex: 10, vortexClass: 'animate-vortex-2', delayMs: 45 },
   { id: 3, genre: 'siu_mei', shellColor: '#10B981', left: '36%', top: '-1%', rotate: -10, size: 'xl', zIndex: 10, vortexClass: 'animate-vortex-3', delayMs: 90 },
   { id: 4, genre: 'japanese', shellColor: '#60A5FA', left: '56%', top: '-2%', rotate: 18, size: 'xl', zIndex: 10, vortexClass: 'animate-vortex-4', delayMs: 30 },
-  { id: 5, genre: 'dessert', shellColor: '#F472B6', left: '75%', top: '1%', rotate: -14, size: 'lg', zIndex: 10, vortexClass: 'animate-vortex-1', delayMs: 75 },
-  { id: 6, genre: 'taiwanese', shellColor: '#A78BFA', left: '84%', top: '18%', rotate: 22, size: 'lg', zIndex: 10, vortexClass: 'animate-vortex-2', delayMs: 110 },
+  { id: 5, genre: 'bar_wine', shellColor: '#E11D48', left: '75%', top: '1%', rotate: -14, size: 'lg', zIndex: 10, vortexClass: 'animate-vortex-1', delayMs: 75 },
+  { id: 6, genre: 'drinks', shellColor: '#A78BFA', left: '84%', top: '18%', rotate: 22, size: 'lg', zIndex: 10, vortexClass: 'animate-vortex-2', delayMs: 110 },
   { id: 7, genre: 'thai', shellColor: '#34D399', left: '-4%', top: '24%', rotate: 12, size: 'lg', zIndex: 10, vortexClass: 'animate-vortex-3', delayMs: 55 },
-  // Mid packed layer
   { id: 8, genre: 'noodles', shellColor: '#FB923C', left: '7%', top: '22%', rotate: -15, size: 'xl', zIndex: 14, vortexClass: 'animate-vortex-4', delayMs: 20 },
   { id: 9, genre: 'hotpot', shellColor: '#EF4444', left: '26%', top: '20%', rotate: 16, size: 'xl', zIndex: 14, vortexClass: 'animate-vortex-1', delayMs: 85 },
   { id: 10, genre: 'cafe_western', shellColor: '#38BDF8', left: '46%', top: '21%', rotate: -12, size: 'xl', zIndex: 14, vortexClass: 'animate-vortex-2', delayMs: 40 },
-  { id: 11, genre: 'cha_chaan_teng', shellColor: '#FACC15', left: '65%', top: '22%', rotate: 19, size: 'xl', zIndex: 14, vortexClass: 'animate-vortex-3', delayMs: 100 },
-  // Lower-mid dense layer
+  { id: 11, genre: 'drinks', shellColor: '#C084FC', left: '65%', top: '22%', rotate: 19, size: 'xl', zIndex: 14, vortexClass: 'animate-vortex-3', delayMs: 100 },
   { id: 12, genre: 'dim_sum', shellColor: '#F472B6', left: '-2%', top: '47%', rotate: -8, size: 'xl', zIndex: 18, vortexClass: 'animate-vortex-2', delayMs: 65 },
   { id: 13, genre: 'thai', shellColor: '#10B981', left: '16%', top: '45%', rotate: 15, size: 'xl', zIndex: 18, vortexClass: 'animate-vortex-4', delayMs: 15 },
   { id: 14, genre: 'japanese', shellColor: '#60A5FA', left: '35%', top: '44%', rotate: -16, size: 'xl', zIndex: 18, vortexClass: 'animate-vortex-1', delayMs: 95 },
   { id: 15, genre: 'taiwanese', shellColor: '#A78BFA', left: '54%', top: '45%', rotate: 11, size: 'xl', zIndex: 18, vortexClass: 'animate-vortex-3', delayMs: 50 },
-  { id: 16, genre: 'siu_mei', shellColor: '#FB923C', left: '74%', top: '44%', rotate: -19, size: 'xl', zIndex: 18, vortexClass: 'animate-vortex-2', delayMs: 120 },
-  // Foreground floor layer (packed tight along the bottom glass rim)
+  { id: 16, genre: 'bar_wine', shellColor: '#FB7185', left: '74%', top: '44%', rotate: -19, size: 'xl', zIndex: 18, vortexClass: 'animate-vortex-2', delayMs: 120 },
   { id: 17, genre: 'hotpot', shellColor: '#EF4444', left: '2%', top: '69%', rotate: 10, size: 'xl', zIndex: 22, vortexClass: 'animate-vortex-3', delayMs: 35 },
   { id: 18, genre: 'cha_chaan_teng', shellColor: '#FACC15', left: '19%', top: '71%', rotate: -12, size: 'xl', zIndex: 22, vortexClass: 'animate-vortex-1', delayMs: 70 },
   { id: 19, genre: 'noodles', shellColor: '#34D399', left: '37%', top: '69%', rotate: 14, size: 'xl', zIndex: 22, vortexClass: 'animate-vortex-4', delayMs: 10 },
   { id: 20, genre: 'dessert', shellColor: '#F472B6', left: '55%', top: '70%', rotate: -15, size: 'xl', zIndex: 22, vortexClass: 'animate-vortex-2', delayMs: 80 },
   { id: 21, genre: 'cafe_western', shellColor: '#38BDF8', left: '72%', top: '68%', rotate: 13, size: 'xl', zIndex: 22, vortexClass: 'animate-vortex-1', delayMs: 60 },
-  { id: 22, genre: 'dim_sum', shellColor: '#FACC15', left: '84%', top: '60%', rotate: -20, size: 'lg', zIndex: 20, vortexClass: 'animate-vortex-4', delayMs: 105 },
+  { id: 22, genre: 'drinks', shellColor: '#FACC15', left: '84%', top: '60%', rotate: -20, size: 'lg', zIndex: 20, vortexClass: 'animate-vortex-4', delayMs: 105 },
 ];
 
 const CONFETTI_SPECS = [
@@ -147,19 +146,15 @@ function TwoToneCapsule({
     <div
       className={`${dim} rounded-full border-[3px] border-[#1E1B18] shadow-[2.5px_2.5px_0px_#1E1B18] overflow-hidden relative flex flex-col select-none bg-white`}
     >
-      {/* Translucent glossy top dome showing vivid HK food icon */}
       <div className="h-1/2 w-full bg-gradient-to-b from-white via-[#FFFDF7] to-[#FEF3C7]/45 flex items-end justify-center relative overflow-hidden">
         <div className="translate-y-2">
           <GenreFoodIcon genre={genre} className={iconDim} />
         </div>
-        {/* Specular dome reflection */}
         <span className="absolute top-1.5 left-2.5 w-4 h-2 rounded-full bg-white opacity-95 -rotate-25" />
       </div>
-      {/* Center metallic seam belt + capsule clasp button */}
       <div className="h-[3px] w-full bg-[#1E1B18] shrink-0 relative flex items-center justify-center">
         <span className="w-2.5 h-2.5 rounded-full bg-[#FFFBEB] border-[2px] border-[#1E1B18] z-10" />
       </div>
-      {/* Rich glossy lower hemisphere */}
       <div
         className="flex-1 w-full relative overflow-hidden"
         style={{ backgroundColor: shellColor }}
@@ -195,7 +190,6 @@ export function GachaponMachine({
 }: GachaponMachineProps) {
   const t = UI_COPY[lang];
 
-  // Strict no-repeat sets derived from Track Record list
   const excludedSpotIds = useMemo(() => {
     const set = new Set<string>();
     for (const h of history) {
@@ -212,9 +206,10 @@ export function GachaponMachine({
     return set;
   }, [history]);
 
-  // All spots matching current filters in Genre Mode (ignoring active genre filter)
+  // All spots matching current filters in Genre Mode (respecting CravingScope + district/price/booking/rising/distance)
   const genreModeAllMatching = useMemo(() => {
     return allRestaurants.filter((spot) => {
+      if (!matchesCravingScope(spot.genre, filters.scope)) return false;
       if (filters.district !== 'all' && spot.district !== filters.district) return false;
       if (filters.priceTier !== 'all' && spot.priceTier !== filters.priceTier) return false;
       if (filters.bookingOnly && !spot.hasOpenRiceBooking) return false;
@@ -227,6 +222,7 @@ export function GachaponMachine({
     });
   }, [
     allRestaurants,
+    filters.scope,
     filters.district,
     filters.priceTier,
     filters.bookingOnly,
@@ -236,13 +232,11 @@ export function GachaponMachine({
     distanceBySpotId,
   ]);
 
-  // Remaining un-drawn restaurants in Genre Mode (excluding Track Record spots)
   const genreModeAvailableSpots = useMemo(
     () => genreModeAllMatching.filter((spot) => !excludedSpotIds.has(spot.id)),
     [genreModeAllMatching, excludedSpotIds]
   );
 
-  // Eligible genres: must have un-drawn spots AND not itself be on the Track Record list
   const eligibleGenres = useMemo(() => {
     const withSpots = new Set<GenreId>();
     for (const spot of genreModeAvailableSpots) {
@@ -251,7 +245,6 @@ export function GachaponMachine({
     return ALL_GENRES.filter((g) => withSpots.has(g) && !excludedGenreIds.has(g));
   }, [genreModeAvailableSpots, excludedGenreIds]);
 
-  // Remaining un-drawn restaurants in Spot Mode (excluding Track Record spots)
   const availableSpotPool = useMemo(
     () => filteredRestaurants.filter((spot) => !excludedSpotIds.has(spot.id)),
     [filteredRestaurants, excludedSpotIds]
@@ -283,6 +276,38 @@ export function GachaponMachine({
     onModeChange(nextMode);
   };
 
+  const handleScopeSelect = (nextScope: CravingScope) => {
+    onChangeFilters({
+      ...filters,
+      scope: nextScope,
+      genre: 'all',
+    });
+    // When targeting a single special category (Dessert / Drinks / Bar), switch straight to Spot Capsule mode so users roll real shops immediately!
+    if (
+      (nextScope === 'dessert_only' || nextScope === 'drinks_only' || nextScope === 'bar_only') &&
+      mode === 'genre'
+    ) {
+      clearAllTimers();
+      setStage('idle');
+      onModeChange('spot');
+    }
+  };
+
+  const activeScopeBadge = useMemo(() => {
+    switch (filters.scope) {
+      case 'meals_only':
+        return { emoji: '🍱', label: t.scopeMealsBadge };
+      case 'dessert_only':
+        return { emoji: '🍧', label: t.scopeDessertBadge };
+      case 'drinks_only':
+        return { emoji: '🧋', label: t.scopeDrinksBadge };
+      case 'bar_only':
+        return { emoji: '🍷', label: t.scopeBarBadge };
+      default:
+        return null;
+    }
+  }, [filters.scope, t]);
+
   const totalFilterMatching =
     mode === 'genre' ? genreModeAllMatching.length : filteredRestaurants.length;
   const activePoolCount = mode === 'genre' ? eligibleGenres.length : availableSpotPool.length;
@@ -299,7 +324,6 @@ export function GachaponMachine({
     return list;
   }, [winningGenre, genreModeAvailableSpots, userLocation, filters.sortByDistance, distanceBySpotId]);
 
-  // Location Lock Helpers
   const isLocationLocked = filters.district !== 'all' || filters.maxDistanceKm !== 'all';
 
   const lockedLocationLabel = useMemo(() => {
@@ -386,7 +410,6 @@ export function GachaponMachine({
       return;
     }
 
-    // Spot & Dish Capsule Mode (guaranteed never to pick anything already in Track Record)
     const targetSpot = availableSpotPool[Math.floor(Math.random() * availableSpotPool.length)];
 
     const t1 = window.setTimeout(() => {
@@ -470,6 +493,44 @@ export function GachaponMachine({
   const activeGenreColor = GENRE_LABELS[activeCapsuleGenre].hexColor;
   const selectedPulsed = selectedSpot ? pulsedIds.has(selectedSpot.id) : false;
 
+  const scopePills: {
+    id: CravingScope;
+    emoji: string;
+    label: string;
+    activeClass: string;
+  }[] = [
+    {
+      id: 'all',
+      emoji: '✨',
+      label: t.scopeAll,
+      activeClass: 'bg-[#1E1B18] text-[#FACC15]',
+    },
+    {
+      id: 'meals_only',
+      emoji: '🍱',
+      label: t.scopeMealsOnly,
+      activeClass: 'bg-[#FACC15] text-[#1E1B18]',
+    },
+    {
+      id: 'dessert_only',
+      emoji: '🍧',
+      label: t.scopeDessertOnly,
+      activeClass: 'bg-[#F472B6] text-white',
+    },
+    {
+      id: 'drinks_only',
+      emoji: '🧋',
+      label: t.scopeDrinksOnly,
+      activeClass: 'bg-[#8B5CF6] text-white',
+    },
+    {
+      id: 'bar_only',
+      emoji: '🍷',
+      label: t.scopeBarOnly,
+      activeClass: 'bg-[#E11D48] text-white',
+    },
+  ];
+
   return (
     <section className="cct-card-lg bg-[#FFFBEB] overflow-hidden">
       {/* Neon Diner Marquee Top Bar */}
@@ -499,6 +560,18 @@ export function GachaponMachine({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {activeScopeBadge && (
+            <button
+              type="button"
+              onClick={() => handleScopeSelect('all')}
+              className="cct-badge bg-[#FFF8E7] hover:bg-white text-[#1E1B18] text-xs font-black px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 cursor-pointer"
+              title={t.scopeAll}
+            >
+              <span>{activeScopeBadge.emoji}</span>
+              <span>{activeScopeBadge.label}</span>
+              <X className="w-3 h-3 ml-0.5" />
+            </button>
+          )}
           {isLocationLocked && (
             <button
               type="button"
@@ -521,7 +594,7 @@ export function GachaponMachine({
       </div>
 
       <div className="p-4 sm:p-5 lg:p-6 space-y-5">
-        {/* Top Controls Row: Dual Mode Switcher + Inline Location Lock Bar */}
+        {/* Top Controls Row: Dual Mode Switcher + Easy Craving Scope & Location Lock Card */}
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3 max-w-xl mx-auto">
             <button
@@ -565,87 +638,122 @@ export function GachaponMachine({
             </button>
           </div>
 
-          {/* Dedicated Randomiser Location Lock Strip */}
-          <div className="rounded-2xl bg-white border-[2.5px] border-[#1E1B18] shadow-[3px_3px_0px_#1E1B18] px-3.5 py-2.5 flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="text-xs font-black text-[#1E1B18] inline-flex items-center gap-1.5">
-                {isLocationLocked ? (
-                  <Lock className="w-3.5 h-3.5 text-[#EF4444]" />
-                ) : (
-                  <Unlock className="w-3.5 h-3.5 text-[#10B981]" />
+          {/* Clean Unified Machine Control Card: Row 1 Craving Scope + Row 2 Location Lock */}
+          <div className="rounded-2xl bg-white border-[2.5px] border-[#1E1B18] shadow-[3px_3px_0px_#1E1B18] px-3.5 py-3 space-y-2.5">
+            {/* Row 1: 1-Tap Craving Scope (Meals Only vs Dessert / Drinks / Bar) */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-black text-[#1E1B18] inline-flex items-center gap-1.5">
+                  <Wine className="w-3.5 h-3.5 text-[#EF4444]" />
+                  <span>{t.scopeLabel}</span>
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {scopePills.map((pill) => {
+                  const isActive = filters.scope === pill.id;
+                  return (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => handleScopeSelect(pill.id)}
+                      className={`cct-pill px-3 py-1.5 rounded-full text-xs font-black inline-flex items-center gap-1 ${
+                        isActive
+                          ? pill.activeClass
+                          : 'bg-[#FFF8E7] text-[#1E1B18] hover:bg-[#FEF3C7]'
+                      }`}
+                    >
+                      <span>{pill.emoji}</span>
+                      <span>{pill.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="border-t-2 border-dashed border-[#E7DEC8]" />
+
+            {/* Row 2: Location Lock Strip */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-black text-[#1E1B18] inline-flex items-center gap-1.5">
+                  {isLocationLocked ? (
+                    <Lock className="w-3.5 h-3.5 text-[#EF4444]" />
+                  ) : (
+                    <Unlock className="w-3.5 h-3.5 text-[#10B981]" />
+                  )}
+                  <span>{t.lockLocationLabel}</span>
+                </span>
+                {isLocationLocked && (
+                  <button
+                    type="button"
+                    onClick={handleUnlockLocation}
+                    className="text-[11px] font-black text-[#EF4444] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Unlock className="w-3 h-3" />
+                    <span>{t.unlockBtn}</span>
+                  </button>
                 )}
-                <span>{t.lockLocationLabel}</span>
-              </span>
-              {isLocationLocked && (
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <button
                   type="button"
                   onClick={handleUnlockLocation}
-                  className="text-[11px] font-black text-[#EF4444] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className={`cct-pill px-2.5 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1 ${
+                    !isLocationLocked
+                      ? 'bg-[#1E1B18] text-[#FACC15]'
+                      : 'bg-[#FFF8E7] text-[#1E1B18] hover:bg-[#FEF3C7]'
+                  }`}
                 >
                   <Unlock className="w-3 h-3" />
-                  <span>{t.unlockBtn}</span>
+                  <span>{t.unlockedAllHk}</span>
                 </button>
-              )}
-            </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                type="button"
-                onClick={handleUnlockLocation}
-                className={`cct-pill px-2.5 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1 ${
-                  !isLocationLocked
-                    ? 'bg-[#1E1B18] text-[#FACC15]'
-                    : 'bg-[#FFF8E7] text-[#1E1B18] hover:bg-[#FEF3C7]'
-                }`}
-              >
-                <Unlock className="w-3 h-3" />
-                <span>{t.unlockedAllHk}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handleLockNearby(1)}
+                  className={`cct-pill px-2.5 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1 ${
+                    filters.maxDistanceKm === 1
+                      ? 'bg-[#EF4444] text-white'
+                      : 'bg-[#ECFDF5] text-[#065F46] hover:bg-[#D1FAE5]'
+                  }`}
+                >
+                  <Navigation className="w-3 h-3" />
+                  <span>{t.lockNearby1km}</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => handleLockNearby(1)}
-                className={`cct-pill px-2.5 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1 ${
-                  filters.maxDistanceKm === 1
-                    ? 'bg-[#EF4444] text-white'
-                    : 'bg-[#ECFDF5] text-[#065F46] hover:bg-[#D1FAE5]'
-                }`}
-              >
-                <Navigation className="w-3 h-3" />
-                <span>{t.lockNearby1km}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handleLockNearby(3)}
+                  className={`cct-pill px-2.5 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1 ${
+                    filters.maxDistanceKm === 3
+                      ? 'bg-[#EF4444] text-white'
+                      : 'bg-[#ECFDF5] text-[#065F46] hover:bg-[#D1FAE5]'
+                  }`}
+                >
+                  <Navigation className="w-3 h-3" />
+                  <span>{t.lockNearby3km}</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => handleLockNearby(3)}
-                className={`cct-pill px-2.5 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1 ${
-                  filters.maxDistanceKm === 3
-                    ? 'bg-[#EF4444] text-white'
-                    : 'bg-[#ECFDF5] text-[#065F46] hover:bg-[#D1FAE5]'
-                }`}
-              >
-                <Navigation className="w-3 h-3" />
-                <span>{t.lockNearby3km}</span>
-              </button>
-
-              {ALL_DISTRICTS.map((d) => {
-                const locked = filters.district === d;
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => handleLockDistrict(locked ? 'all' : d)}
-                    className={`cct-pill px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 ${
-                      locked
-                        ? 'bg-[#10B981] text-white'
-                        : 'bg-white text-[#1E1B18] hover:bg-[#ECFDF5]'
-                    }`}
-                  >
-                    {locked && <Lock className="w-2.5 h-2.5" />}
-                    <span>{DISTRICT_LABELS[d][lang]}</span>
-                  </button>
-                );
-              })}
+                {ALL_DISTRICTS.map((d) => {
+                  const locked = filters.district === d;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => handleLockDistrict(locked ? 'all' : d)}
+                      className={`cct-pill px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 ${
+                        locked
+                          ? 'bg-[#10B981] text-white'
+                          : 'bg-white text-[#1E1B18] hover:bg-[#ECFDF5]'
+                      }`}
+                    >
+                      {locked && <Lock className="w-2.5 h-2.5" />}
+                      <span>{DISTRICT_LABELS[d][lang]}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
@@ -683,9 +791,8 @@ export function GachaponMachine({
                 </span>
               </div>
 
-              {/* 2. Stuffed-Full Panoramic Glass Capsule Globe (22 Large Overlapping Capsules!) */}
+              {/* 2. Stuffed-Full Panoramic Glass Capsule Globe */}
               <div className="gacha-dome-glass rounded-[1.85rem] h-60 sm:h-64 relative overflow-hidden">
-                {/* 22 Large Packed Two-Tone Cartoon Capsules filling floor-to-ceiling */}
                 {PACKED_DOME_CAPSULES.map((cap) => (
                   <div
                     key={cap.id}
@@ -709,7 +816,6 @@ export function GachaponMachine({
                   </div>
                 ))}
 
-                {/* Animated Sparkle Stars inside dome while cranking */}
                 {stage === 'cranking' && (
                   <div
                     aria-hidden="true"
@@ -727,7 +833,6 @@ export function GachaponMachine({
                   </div>
                 )}
 
-                {/* Curved Comic Glass Specular Reflections (Foreground Layer) */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute top-3 left-4 z-30 w-24 h-7 rounded-full bg-white/65 -rotate-12 blur-[0.5px]"
@@ -745,13 +850,11 @@ export function GachaponMachine({
               {/* 3. Jade Mosaic Waist Trim */}
               <div className="mx-2 h-3.5 cct-tile-strip border-x-[3.5px] border-[#1E1B18]" />
 
-              {/* 4. Red Mechanical Control Deck (Bolts + Coin Slot + 720° Crank + Glowing Chute) */}
+              {/* 4. Red Mechanical Control Deck */}
               <div className="mx-1 bg-[#EF4444] border-[3.5px] border-t-0 border-[#1E1B18] rounded-b-[1.85rem] shadow-[5px_5px_0px_#1E1B18] p-3.5 sm:p-4 relative grid grid-cols-[0.78fr_1.18fr_1fr] gap-2.5 items-center">
-                {/* Corner mechanical rivet bolts */}
                 <span className="absolute top-2 left-2.5 w-2 h-2 rounded-full bg-[#FDE047] border border-[#1E1B18]" />
                 <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-[#FDE047] border border-[#1E1B18]" />
 
-                {/* Coin Slot Plate */}
                 <div className="bg-[#FFFBEB] border-[2.5px] border-[#1E1B18] rounded-xl p-2 flex flex-col items-center justify-center gap-1 shadow-[2px_2px_0px_#1E1B18]">
                   <span className="text-[10px] font-black text-[#1E1B18] leading-none">
                     {t.gachaCoinSlot}
@@ -762,7 +865,6 @@ export function GachaponMachine({
                   <span className="text-[9px] font-black text-[#EF4444]">$0 HKD</span>
                 </div>
 
-                {/* Interactive Double-Turn Cross-Handle Crank Dial */}
                 <div className="flex flex-col items-center justify-center gap-1 relative">
                   {stage === 'cranking' && (
                     <span
@@ -793,7 +895,6 @@ export function GachaponMachine({
                   </span>
                 </div>
 
-                {/* Hinged Capsule Exit Chute with Drop Glow */}
                 <div className="flex flex-col items-center gap-1">
                   <div
                     className={`${
@@ -916,12 +1017,10 @@ export function GachaponMachine({
                 {stage === 'cracking' && (
                   <>
                     <div className="relative w-40 h-40 flex items-center justify-center">
-                      {/* Rotating Golden Comic Sunburst Halo */}
                       <div
                         aria-hidden="true"
                         className="absolute inset-2 rounded-full border-[5px] border-dashed border-[#FACC15] bg-[#FEF3C7]/70 animate-sunburst-spin"
                       />
-                      {/* 8 Colorful Comic Confetti Burst Particles */}
                       {CONFETTI_SPECS.map((c, idx) => (
                         <span
                           key={idx}
@@ -938,15 +1037,12 @@ export function GachaponMachine({
                           className="absolute rounded-sm border-2 border-[#1E1B18] animate-confetti-burst z-30"
                         />
                       ))}
-                      {/* Top Half Popping Open */}
                       <div className="absolute top-5 w-24 h-12 rounded-t-full bg-white border-[3.5px] border-[#1E1B18] animate-capsule-top-pop z-10" />
-                      {/* Winning Food Icon Zooming Out */}
                       <div
                         className={`w-22 h-22 rounded-2xl border-[3.5px] border-[#1E1B18] shadow-[4px_4px_0px_#1E1B18] flex items-center justify-center animate-starburst z-20 ${GENRE_LABELS[activeCapsuleGenre].bgClass}`}
                       >
                         <GenreFoodIcon genre={activeCapsuleGenre} className="w-16 h-16" />
                       </div>
-                      {/* Bottom Half Popping Open */}
                       <div
                         className="absolute bottom-5 w-24 h-12 rounded-b-full border-[3.5px] border-[#1E1B18] animate-capsule-bottom-pop z-10"
                         style={{ backgroundColor: activeGenreColor }}
@@ -1125,7 +1221,6 @@ export function GachaponMachine({
                   </button>
                 </div>
 
-                {/* One-Tap Navigation & OpenRice CTAs */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
                   <a
                     href={getGoogleMapsUrl(selectedSpot, userLocation)}

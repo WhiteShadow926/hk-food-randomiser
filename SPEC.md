@@ -23,6 +23,7 @@
 
 ### Randomiser Mechanic (Upgraded in Phase 4 — Deluxe Cha Chaan Teng Pop-Art 扭蛋機 / Gachapon Capsule Machine)
 - Custom Cha Chaan Teng Pop-Art **扭蛋機 (Gachapon Capsule Machine)** with a golden-crowned panoramic glass dome packed edge-to-edge with 22 large overlapping two-tone cartoon food capsules, a `720°` double-turn mechanical cross-handle crank (`扭蛋旋鈕`), glowing exit chute drop (`出蛋口`), and comic confetti + sunburst crack-open reveal.
+- **Inline Craving Scope (`扭蛋飲食範圍`):** One-tap mode pills right on the machine to roll **Everything (`全部類型`)**, **Meals Only (`只扭正餐` — strictly excludes Dessert, Drinks & Bar/Wine for breakfast/lunch/dinner)**, **Desserts Only (`只扭甜品/糖水`)**, **Drinks Shops Only (`只扭手搖/飲品店`)**, or **Bar & Wine Only (`只扭酒吧/Wine`)**.
 - **Inline Location Lock (`鎖定扭蛋地區`):** One-tap district or nearby GPS radius (`≤1km` / `≤3km`) locking directly on the machine.
 - **Side-by-Side Track Record (`扭蛋紀錄單`) + No-Repeat Exclusion:** Displays rolled items right beside the machine with `localStorage` persistence, per-item return (`×`), and one-tap **`清空紀錄 / Clear List`** — anything in the Track Record is strictly excluded from future randomiser rolls until cleared.
 - **Genre Capsule Mode (`扭菜式蛋` / Genre Capsule):** Dispenses and cracks open a cuisine craving capsule, then surfaces un-rolled matching HK spots (with one-tap spot roll inside that genre).

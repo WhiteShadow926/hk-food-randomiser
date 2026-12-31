@@ -7,7 +7,6 @@ interface IconProps {
 export function RascalMascotIcon({ className = 'w-11 h-11' }: IconProps) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
-      {/* Hair tufts */}
       <path
         d="M16 25C15 14 24 8 34 10C41 7 49 14 48 25"
         fill="#1E1B18"
@@ -15,7 +14,6 @@ export function RascalMascotIcon({ className = 'w-11 h-11' }: IconProps) {
         strokeWidth="2.8"
         strokeLinejoin="round"
       />
-      {/* Diner headband */}
       <path
         d="M16 23C24 19 40 19 48 23V28C40 25 24 25 16 28V23Z"
         fill="#EF4444"
@@ -24,15 +22,11 @@ export function RascalMascotIcon({ className = 'w-11 h-11' }: IconProps) {
         strokeLinejoin="round"
       />
       <circle cx="32" cy="23.5" r="3" fill="#FACC15" stroke="#1E1B18" strokeWidth="2" />
-      {/* Face */}
       <circle cx="32" cy="38" r="16" fill="#FDE68A" stroke="#1E1B18" strokeWidth="3" />
-      {/* Cheeky happy eyes */}
       <path d="M24 36C25 33.5 28 33.5 29 36" stroke="#1E1B18" strokeWidth="2.8" strokeLinecap="round" />
       <path d="M35 36C36 33.5 39 33.5 40 36" stroke="#1E1B18" strokeWidth="2.8" strokeLinecap="round" />
-      {/* Rosy cheeks */}
       <circle cx="22.5" cy="40.5" r="2.7" fill="#FCA5A5" />
       <circle cx="41.5" cy="40.5" r="2.7" fill="#FCA5A5" />
-      {/* Grin + tongue */}
       <path
         d="M25 42.5C27.5 48 36.5 48 39 42.5Z"
         fill="#EF4444"
@@ -40,7 +34,6 @@ export function RascalMascotIcon({ className = 'w-11 h-11' }: IconProps) {
         strokeWidth="2.4"
         strokeLinejoin="round"
       />
-      {/* Chopsticks tucked behind ear */}
       <path d="M47 18L56 10M49 22L58 15" stroke="#F59E0B" strokeWidth="3.2" strokeLinecap="round" />
       <path d="M47 18L56 10M49 22L58 15" stroke="#1E1B18" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
@@ -205,7 +198,6 @@ export function HotpotIcon({ className = 'w-12 h-12' }: IconProps) {
 export function RamenIcon({ className = 'w-12 h-12' }: IconProps) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
-      {/* Nori sheet */}
       <path
         d="M40 13L52 17L47 32H37L40 13Z"
         fill="#1E293B"
@@ -213,10 +205,8 @@ export function RamenIcon({ className = 'w-12 h-12' }: IconProps) {
         strokeWidth="2.6"
         strokeLinejoin="round"
       />
-      {/* Ajitama soft-boiled egg */}
       <ellipse cx="23" cy="28" rx="8" ry="6" fill="#FFFFFF" stroke="#1E1B18" strokeWidth="2.6" />
       <circle cx="23" cy="28" r="3.2" fill="#F59E0B" />
-      {/* Narutomaki swirl */}
       <circle cx="36" cy="27" r="6" fill="#FFFBEB" stroke="#1E1B18" strokeWidth="2.5" />
       <path
         d="M34 27C34 25 38 25 38 27C38 29 35 29.5 34.5 28"
@@ -224,7 +214,6 @@ export function RamenIcon({ className = 'w-12 h-12' }: IconProps) {
         strokeWidth="2.2"
         strokeLinecap="round"
       />
-      {/* Blue Japanese bowl */}
       <path
         d="M10 32H54C52.5 46 43.5 53 32 53C20.5 53 11.5 46 10 32Z"
         fill="#2563EB"
@@ -241,7 +230,6 @@ export function RamenIcon({ className = 'w-12 h-12' }: IconProps) {
 export function ThaiBowlIcon({ className = 'w-12 h-12' }: IconProps) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
-      {/* Lime wedge */}
       <path
         d="M38 28A9 9 0 0 1 52 28Z"
         fill="#4ADE80"
@@ -249,7 +237,6 @@ export function ThaiBowlIcon({ className = 'w-12 h-12' }: IconProps) {
         strokeWidth="2.6"
         strokeLinejoin="round"
       />
-      {/* Curled shrimp */}
       <path
         d="M18 29C17 20 30 18 33 25C35 29 30 33 26 30"
         fill="#FB923C"
@@ -257,9 +244,7 @@ export function ThaiBowlIcon({ className = 'w-12 h-12' }: IconProps) {
         strokeWidth="2.8"
         strokeLinecap="round"
       />
-      {/* Red chili */}
       <path d="M28 16C33 14 38 16 40 21" stroke="#EF4444" strokeWidth="3.5" strokeLinecap="round" />
-      {/* Vibrant emerald bowl */}
       <path
         d="M10 32H54C52.5 46 43.5 53 32 53C20.5 53 11.5 46 10 32Z"
         fill="#10B981"
@@ -278,10 +263,45 @@ export function ThaiBowlIcon({ className = 'w-12 h-12' }: IconProps) {
   );
 }
 
+export function BraisedPorkBowlIcon({ className = 'w-12 h-12' }: IconProps) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+      {/* Steamed rice mound */}
+      <path
+        d="M14 32C16 19 48 19 50 32Z"
+        fill="#FFFBEB"
+        stroke="#1E1B18"
+        strokeWidth="2.8"
+        strokeLinejoin="round"
+      />
+      {/* Glossy braised pork topping */}
+      <path
+        d="M20 29C22 21 38 21 41 29Z"
+        fill="#92400E"
+        stroke="#1E1B18"
+        strokeWidth="2.4"
+      />
+      {/* Halved soy egg */}
+      <ellipse cx="42" cy="28" rx="6" ry="4.5" fill="#FDE68A" stroke="#1E1B18" strokeWidth="2.2" />
+      <circle cx="42" cy="28" r="2.2" fill="#D97706" />
+      {/* Green bok choy garnish */}
+      <circle cx="21" cy="29" r="3.5" fill="#10B981" stroke="#1E1B18" strokeWidth="2" />
+      {/* Traditional Taiwanese ceramic bowl */}
+      <path
+        d="M10 32H54C52.5 46 43.5 53 32 53C20.5 53 11.5 46 10 32Z"
+        fill="#7C3AED"
+        stroke="#1E1B18"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path d="M19 41H45" stroke="#FDE047" strokeWidth="2.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function BobaTeaIcon({ className = 'w-12 h-12' }: IconProps) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
-      {/* Wide boba straw */}
       <path
         d="M34 9L39 9L36 24H31L34 9Z"
         fill="#A855F7"
@@ -289,7 +309,6 @@ export function BobaTeaIcon({ className = 'w-12 h-12' }: IconProps) {
         strokeWidth="2.6"
         strokeLinejoin="round"
       />
-      {/* Cup body */}
       <path
         d="M18 21H46L42 54H22L18 21Z"
         fill="#FDE68A"
@@ -297,9 +316,7 @@ export function BobaTeaIcon({ className = 'w-12 h-12' }: IconProps) {
         strokeWidth="3"
         strokeLinejoin="round"
       />
-      {/* Brown sugar caramel swirl */}
       <path d="M20 34C25 38 35 30 43 35" stroke="#92400E" strokeWidth="3" strokeLinecap="round" />
-      {/* Lid */}
       <rect
         x="15"
         y="17"
@@ -310,7 +327,6 @@ export function BobaTeaIcon({ className = 'w-12 h-12' }: IconProps) {
         stroke="#1E1B18"
         strokeWidth="2.8"
       />
-      {/* Tapioca pearls */}
       <circle cx="26" cy="48" r="3" fill="#1E1B18" />
       <circle cx="33" cy="49" r="3" fill="#1E1B18" />
       <circle cx="38" cy="46" r="3" fill="#1E1B18" />
@@ -319,10 +335,40 @@ export function BobaTeaIcon({ className = 'w-12 h-12' }: IconProps) {
   );
 }
 
+export function WineBarIcon({ className = 'w-12 h-12' }: IconProps) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+      {/* Golden citrus wheel on rim */}
+      <circle cx="44" cy="18" r="6.5" fill="#FACC15" stroke="#1E1B18" strokeWidth="2.5" />
+      <circle cx="44" cy="18" r="2.5" fill="#FEF08A" />
+      {/* Wine / cocktail glass bowl */}
+      <path
+        d="M19 16H45L42 29C40.5 36 36.5 39 32 39C27.5 39 23.5 36 22 29L19 16Z"
+        fill="#FFFBEB"
+        stroke="#1E1B18"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      {/* Ruby wine liquid */}
+      <path
+        d="M21 24C25 22 39 26 43 24L41.5 29.5C40 35.5 36 38 32 38C28 38 24 35.5 22.5 29.5L21 24Z"
+        fill="#E11D48"
+        stroke="#1E1B18"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      {/* Stem & base */}
+      <path d="M32 39V52" stroke="#1E1B18" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M22 52H42" stroke="#1E1B18" strokeWidth="3.5" strokeLinecap="round" />
+      {/* Neon sparkle */}
+      <path d="M14 14L16 10L18 14L16 18L14 14Z" fill="#FACC15" stroke="#1E1B18" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
 export function CafeCroissantIcon({ className = 'w-12 h-12' }: IconProps) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
-      {/* Flaky croissant */}
       <path
         d="M12 42C13 24 27 17 38 20C48 23 53 33 50 43C44 45 38 40 32 40C26 40 20 45 12 42Z"
         fill="#F59E0B"
@@ -336,14 +382,12 @@ export function CafeCroissantIcon({ className = 'w-12 h-12' }: IconProps) {
         strokeWidth="2.6"
         strokeLinecap="round"
       />
-      {/* Mini coffee steam */}
       <path
         d="M25 13C25 10 28 10 28 13M35 12C35 9 38 9 38 12"
         stroke="#78716C"
         strokeWidth="2.4"
         strokeLinecap="round"
       />
-      {/* Plate line */}
       <ellipse cx="32" cy="49" rx="22" ry="4" fill="#A5F3FC" stroke="#1E1B18" strokeWidth="2.6" />
     </svg>
   );
@@ -352,7 +396,6 @@ export function CafeCroissantIcon({ className = 'w-12 h-12' }: IconProps) {
 export function TongSuiIcon({ className = 'w-12 h-12' }: IconProps) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
-      {/* Ceramic Chinese spoon */}
       <path
         d="M42 13L53 19L43 32H36L42 13Z"
         fill="#FFFFFF"
@@ -360,12 +403,9 @@ export function TongSuiIcon({ className = 'w-12 h-12' }: IconProps) {
         strokeWidth="2.6"
         strokeLinejoin="round"
       />
-      {/* Black sesame / mango surface */}
       <ellipse cx="32" cy="32" rx="20" ry="7" fill="#44403C" stroke="#1E1B18" strokeWidth="2.8" />
-      {/* White tangyuan dumplings */}
       <circle cx="25" cy="31" r="4.5" fill="#FFFBEB" stroke="#1E1B18" strokeWidth="2.4" />
       <circle cx="36" cy="32" r="4.5" fill="#FDE047" stroke="#1E1B18" strokeWidth="2.4" />
-      {/* Pink floral dessert bowl */}
       <path
         d="M12 32H52C50.5 45 42.5 52 32 52C21.5 52 13.5 45 12 32Z"
         fill="#F472B6"
@@ -401,10 +441,14 @@ export function GenreFoodIcon({
     case 'thai':
       return <ThaiBowlIcon className={className} />;
     case 'taiwanese':
-      return <BobaTeaIcon className={className} />;
+      return <BraisedPorkBowlIcon className={className} />;
     case 'cafe_western':
       return <CafeCroissantIcon className={className} />;
     case 'dessert':
       return <TongSuiIcon className={className} />;
+    case 'drinks':
+      return <BobaTeaIcon className={className} />;
+    case 'bar_wine':
+      return <WineBarIcon className={className} />;
   }
 }
