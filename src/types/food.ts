@@ -24,6 +24,16 @@ export type DistrictId =
   | 'kwun_tong'
   | 'sha_tin';
 
+export type RandomiserMode = 'genre' | 'spot';
+
+export interface FilterState {
+  district: DistrictId | 'all';
+  genre: GenreId | 'all';
+  priceTier: PriceTier | 'all';
+  bookingOnly: boolean;
+  risingOnly: boolean;
+}
+
 export interface Restaurant {
   id: string;
   nameZh: string;
@@ -37,6 +47,8 @@ export interface Restaurant {
   lng: number;
   hasOpenRiceBooking: boolean;
   isRisingStar: boolean;
+  risingBadgeZh?: string;
+  risingBadgeEn?: string;
   openRiceUrl: string;
   vibeTagZh: string;
   vibeTagEn: string;

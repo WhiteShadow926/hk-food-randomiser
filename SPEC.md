@@ -1,7 +1,7 @@
-# SPEC.md — HK Food Randomiser (`香港食乜好`)
+# SPEC.md — 小屁孩飯堂 (HK Food Randomiser)
 
-## 1. Overview & Working Title
-- **Working Title:** HK Food Randomiser (`香港食乜好`)
+## 1. Overview & Website Name
+- **Website Name:** 小屁孩飯堂 (*Little Rascal Canteen • HK Food Randomiser*)
 - **Goal:** A free, 24/7 cloud-hosted web application helping Hong Kong users decide what to eat each day with a lively cartoon UI, one-click food randomiser, location-aware map, and compliant OpenRice integration.
 
 ---
